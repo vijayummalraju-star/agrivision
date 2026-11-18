@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1.0",
+  "plantName": "Chilli pepper",
+  "assessmentStatus": "healthy",
+  "issues": [],
+  "educationalNotes": "Leaves look evenly green with no visible spots, curling, or pests in this photo. Keep monitoring the undersides of leaves weekly.",
+  "careSuggestions": [
+    "Water at the base in the morning",
+    "Check leaf undersides for aphids once a week"
+  ],
+  "disclaimer": "Educational information only — not a laboratory diagnosis. Consult local experts before treatment.",
+  "sourcesSuggested": ["Local agricultural extension office"]
+}

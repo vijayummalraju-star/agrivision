@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1.0",
+  "plantName": null,
+  "assessmentStatus": "uncertain",
+  "issues": [],
+  "educationalNotes": "The photo is too blurry to see leaf detail, so no observations can be made.",
+  "careSuggestions": [
+    "Retake the photo in daylight, holding the phone steady",
+    "Fill the frame with the affected leaf"
+  ],
+  "disclaimer": "Educational information only — not a laboratory diagnosis. Consult local experts before treatment.",
+  "sourcesSuggested": []
+}

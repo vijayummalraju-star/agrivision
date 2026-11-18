@@ -1,0 +1,66 @@
+import { z } from "npm:zod@3.23.8";
+
+export const ANALYZE_RESPONSE_VERSION = "1.0";
+
+export const assessmentStatusSchema = z.enum([
+  "healthy",
+  "possible_issue",
+  "uncertain",
+  "not_a_plant",
+]);
+
+export const ALLOWED_IMAGE_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+] as const;
+
+export const analyzePlantRequestSchema = z.object({
+  storagePath: z.string().min(3).max(512),
+  scanId: z.string().uuid().optional(),
+  plantId: z.string().uuid().optional(),
+  mimeType: z.enum(ALLOWED_IMAGE_MIME_TYPES).optional(),
+  userNotes: z.string().max(2000).optional(),
+});
+
+export type AnalyzePlantRequest = z.infer<typeof analyzePlantRequestSchema>;
+
+export const issueSchema = z.object({
+  name: z.string().max(200),
+  description: z.string().max(2000),
+  severityHint: z.enum(["low", "medium", "high", "unknown"]).optional(),
+  possibleCauses: z.array(z.string().max(500)).max(10).optional(),
+});
+
+export const analyzePlantResponseSchema = z.object({
+  schemaVersion: z.literal(ANALYZE_RESPONSE_VERSION),
+  plantName: z.string().max(200).nullable(),
+  assessmentStatus: assessmentStatusSchema,
+  issues: z.array(issueSchema).max(10),
+  educationalNotes: z.string().max(4000),
+  careSuggestions: z.array(z.string().max(500)).max(15),
+  disclaimer: z.string().max(2000),
+  sourcesSuggested: z.array(z.string().max(300)).max(10),
+});
+
+export type AnalyzePlantResponse = z.infer<typeof analyzePlantResponseSchema>;
+
+export const agriculturalAssistantRequestSchema = z.object({
+  conversationId: z.string().uuid().optional(),
+  message: z.string().min(1).max(4000),
+  plantContext: z
+    .object({
+      plantName: z.string().max(200).optional(),
+      crop: z.string().max(100).optional(),
+    })
+    .optional(),
+});
+
+export const deleteScanRequestSchema = z.object({
+  scanId: z.string().uuid(),
+});
+
+export const deleteAccountRequestSchema = z.object({
+  confirm: z.literal(true),
+});

@@ -1,0 +1,589 @@
+/// <reference types="node" />
+/**
+ * Applies the real `supabase/migrations/*.sql` + `supabase/seed.sql` to an
+ * in-process Postgres (PGlite, WASM) on top of `supabase-shim.sql`, then
+ * checks RLS and function privileges as Supabase's API roles.
+ *
+ * Run with: npm run test:db
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { PGlite, type Transaction } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import type {
+  ChatMessage,
+  Conversation,
+  Disease,
+  Plant,
+  Profile,
+  Scan,
+  ScanResultRow,
+} from '@/src/types/database';
+
+/** `satisfies` makes tsc fail if these drift from src/types/database.ts. */
+const keys = <T>() => <K extends Record<keyof T, true>>(k: K & Record<Exclude<keyof K, keyof T>, never>) =>
+  Object.keys(k).sort();
+
+const TYPED_COLUMNS: Record<string, string[]> = {
+  profiles: keys<Profile>()({
+    id: true, display_name: true, avatar_url: true, locale: true, created_at: true, updated_at: true,
+  }),
+  plants: keys<Plant>()({
+    id: true, user_id: true, name: true, species: true, notes: true, created_at: true, updated_at: true,
+  }),
+  scans: keys<Scan>()({
+    id: true, user_id: true, plant_id: true, storage_path: true, mime_type: true, status: true,
+    error_message: true, created_at: true, updated_at: true,
+  }),
+  scan_results: keys<ScanResultRow>()({
+    id: true, scan_id: true, schema_version: true, payload: true, model_provider: true,
+    model_name: true, created_at: true,
+  }),
+  diseases: keys<Disease>()({
+    id: true, common_name: true, scientific_name: true, crops_affected: true, symptoms: true,
+    management_cultural: true, management_chemical: true, prevention: true, sources: true,
+    verified: true, created_at: true, updated_at: true,
+  }),
+  conversations: keys<Conversation>()({
+    id: true, user_id: true, title: true, created_at: true, updated_at: true,
+  }),
+  chat_messages: keys<ChatMessage>()({
+    id: true, conversation_id: true, role: true, content: true, metadata: true, created_at: true,
+  }),
+};
+
+const ROOT = path.resolve(__dirname, '../..');
+const MIGRATIONS_DIR = path.join(ROOT, 'supabase/migrations');
+
+const USER_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const USER_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+type Who = { role: 'anon' } | { role: 'service_role' } | { role: 'authenticated'; userId: string };
+
+const asA: Who = { role: 'authenticated', userId: USER_A };
+const asAnon: Who = { role: 'anon' };
+const asService: Who = { role: 'service_role' };
+
+function readSql(file: string): string {
+  return fs.readFileSync(file, 'utf8');
+}
+
+async function createDatabase(): Promise<PGlite> {
+  const db = await PGlite.create({ extensions: { pgcrypto } });
+  await db.exec(readSql(path.join(__dirname, 'supabase-shim.sql')));
+  const migrations = fs
+    .readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+  for (const file of migrations) {
+    try {
+      await db.exec(readSql(path.join(MIGRATIONS_DIR, file)));
+    } catch (err) {
+      throw new Error(`Migration ${file} failed: ${(err as Error).message}`);
+    }
+  }
+  await db.exec(readSql(path.join(ROOT, 'supabase/seed.sql')));
+  return db;
+}
+
+async function as<T = Record<string, unknown>>(
+  db: PGlite,
+  who: Who,
+  sql: string,
+  params: unknown[] = [],
+): Promise<{ rows: T[]; affectedRows: number }> {
+  return db.transaction(async (tx: Transaction) => {
+    const claims =
+      who.role === 'authenticated' ? { sub: who.userId, role: who.role } : { role: who.role };
+    await tx.query(`SELECT set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)]);
+    await tx.exec(`SET LOCAL ROLE ${who.role}`);
+    const res = await tx.query<T>(sql, params);
+    return { rows: res.rows, affectedRows: res.affectedRows ?? 0 };
+  });
+}
+
+const DENIED = /row-level security|permission denied/;
+
+/** A write is blocked if it either errors with a privilege/RLS error or touches no rows. */
+async function expectNoEffect(write: Promise<{ affectedRows: number }>): Promise<void> {
+  const outcome = await write.then(
+    (res) => res.affectedRows,
+    (err: Error) => err,
+  );
+  if (outcome instanceof Error) {
+    expect(outcome.message).toMatch(DENIED);
+  } else {
+    expect(outcome).toBe(0);
+  }
+}
+
+async function count(db: PGlite, sql: string, params: unknown[] = []): Promise<number> {
+  const res = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM (${sql}) q`, params);
+  return res.rows[0].n;
+}
+
+interface Fixture {
+  plantB: string;
+  scanB: string;
+  scanA: string;
+  conversationB: string;
+  reminderB: string;
+  feedbackB: string;
+  objectPathB: string;
+}
+
+async function seedUsers(db: PGlite): Promise<Fixture> {
+  await db.query(
+    `INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+      ($1, 'a@example.test', '{"display_name":"Grower A"}'),
+      ($2, 'b@example.test', '{}')`,
+    [USER_A, USER_B],
+  );
+
+  const one = async (sql: string, params: unknown[]) =>
+    (await db.query<{ id: string }>(sql, params)).rows[0].id;
+
+  const plantB = await one(
+    `INSERT INTO public.plants (user_id, name) VALUES ($1, 'B tomato') RETURNING id`,
+    [USER_B],
+  );
+  const objectPathB = `${USER_B}/1700000000_scan.jpg`;
+  const scanB = await one(
+    `INSERT INTO public.scans (user_id, plant_id, storage_path, status)
+     VALUES ($1, $2, $3, 'completed') RETURNING id`,
+    [USER_B, plantB, objectPathB],
+  );
+  const scanA = await one(
+    `INSERT INTO public.scans (user_id, storage_path, status)
+     VALUES ($1, $2, 'completed') RETURNING id`,
+    [USER_A, `${USER_A}/1700000000_scan.jpg`],
+  );
+  await db.query(
+    `INSERT INTO public.scan_results (scan_id, payload) VALUES ($1, '{"plantName":"B"}'), ($2, '{"plantName":"A"}')`,
+    [scanB, scanA],
+  );
+  const conversationB = await one(
+    `INSERT INTO public.conversations (user_id, title) VALUES ($1, 'B chat') RETURNING id`,
+    [USER_B],
+  );
+  await db.query(
+    `INSERT INTO public.chat_messages (conversation_id, role, content) VALUES ($1, 'user', 'B secret question')`,
+    [conversationB],
+  );
+  const reminderB = await one(
+    `INSERT INTO public.reminders (user_id, plant_id, title, due_at)
+     VALUES ($1, $2, 'Water', now() + interval '1 day') RETURNING id`,
+    [USER_B, plantB],
+  );
+  const feedbackB = await one(
+    `INSERT INTO public.feedback (user_id, scan_id, rating, comment) VALUES ($1, $2, 4, 'ok') RETURNING id`,
+    [USER_B, scanB],
+  );
+  await db.query(
+    `INSERT INTO public.usage_limits (user_id, action, window_start, request_count)
+     VALUES ($1, 'analyze_plant', date_trunc('hour', now()), 3)`,
+    [USER_B],
+  );
+  await db.query(
+    `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('plant-images', $1, $2)`,
+    [objectPathB, USER_B],
+  );
+
+  return { plantB, scanB, scanA, conversationB, reminderB, feedbackB, objectPathB };
+}
+
+describe('Supabase migrations + seed (PGlite)', () => {
+  let db: PGlite;
+  let fx: Fixture;
+
+  beforeAll(async () => {
+    db = await createDatabase();
+    fx = await seedUsers(db);
+  }, 60_000);
+
+  afterAll(async () => {
+    await db?.close();
+  });
+
+  it('applies seed data to the disease library', async () => {
+    expect(await count(db, 'SELECT 1 FROM public.diseases')).toBeGreaterThanOrEqual(5);
+    expect(await count(db, 'SELECT 1 FROM public.diseases WHERE verified = false')).toBe(0);
+  });
+
+  it('creates a profile for each new auth user', async () => {
+    const { rows } = await db.query<{ id: string; display_name: string }>(
+      'SELECT id, display_name FROM public.profiles ORDER BY id',
+    );
+    expect(rows).toEqual([
+      { id: USER_A, display_name: 'Grower A' },
+      { id: USER_B, display_name: 'b' },
+    ]);
+  });
+
+  it.each(Object.keys(TYPED_COLUMNS))('src/types/database.ts matches %s columns', async (table) => {
+    const { rows } = await db.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = $1 ORDER BY column_name`,
+      [table],
+    );
+    expect(rows.map((r) => r.column_name).sort()).toEqual(TYPED_COLUMNS[table]);
+  });
+
+  it('creates the plant-images bucket as private', async () => {
+    const { rows } = await db.query<{ public: boolean }>(
+      `SELECT public FROM storage.buckets WHERE id = 'plant-images'`,
+    );
+    expect(rows).toEqual([{ public: false }]);
+  });
+
+  describe('user A cannot read user B data', () => {
+    const tables = [
+      'profiles',
+      'plants',
+      'scans',
+      'scan_results',
+      'conversations',
+      'chat_messages',
+      'reminders',
+      'feedback',
+      'usage_limits',
+    ];
+
+    it.each(tables)('%s only returns rows owned by A', async (table) => {
+      const total = await count(db, `SELECT 1 FROM public.${table}`);
+      expect(total).toBeGreaterThan(0);
+
+      const { rows } = await as(db, asA, `SELECT * FROM public.${table}`);
+      const leaked = JSON.stringify(rows).includes(USER_B) || JSON.stringify(rows).includes('"B');
+      expect(leaked).toBe(false);
+      for (const id of [fx.plantB, fx.scanB, fx.conversationB, fx.reminderB, fx.feedbackB]) {
+        expect(JSON.stringify(rows)).not.toContain(id);
+      }
+    });
+
+    it.each(tables)('anon sees no %s rows', async (table) => {
+      const { rows } = await as(db, asAnon, `SELECT * FROM public.${table}`);
+      expect(rows).toEqual([]);
+    });
+  });
+
+  describe('user A cannot modify user B data', () => {
+    const cases: [string, string, () => string][] = [
+      ['profiles', `UPDATE public.profiles SET display_name = 'pwned' WHERE id = $1`, () => USER_B],
+      ['plants', `UPDATE public.plants SET name = 'pwned' WHERE id = $1`, () => fx.plantB],
+      ['scans', `UPDATE public.scans SET status = 'failed' WHERE id = $1`, () => fx.scanB],
+      [
+        'scan_results',
+        `UPDATE public.scan_results SET payload = '{}' WHERE scan_id = $1`,
+        () => fx.scanB,
+      ],
+      [
+        'conversations',
+        `UPDATE public.conversations SET title = 'pwned' WHERE id = $1`,
+        () => fx.conversationB,
+      ],
+      [
+        'chat_messages',
+        `UPDATE public.chat_messages SET content = 'pwned' WHERE conversation_id = $1`,
+        () => fx.conversationB,
+      ],
+      ['reminders', `UPDATE public.reminders SET title = 'pwned' WHERE id = $1`, () => fx.reminderB],
+      ['feedback', `UPDATE public.feedback SET comment = 'pwned' WHERE id = $1`, () => fx.feedbackB],
+      [
+        'usage_limits',
+        `UPDATE public.usage_limits SET request_count = 0 WHERE user_id = $1`,
+        () => USER_B,
+      ],
+    ];
+
+    it.each(cases)('UPDATE on %s has no effect', async (_table, sql, id) => {
+      await expectNoEffect(as(db, asA, sql, [id()]));
+    });
+
+    const deletes: [string, string, () => string][] = [
+      ['plants', 'DELETE FROM public.plants WHERE id = $1', () => fx.plantB],
+      ['scans', 'DELETE FROM public.scans WHERE id = $1', () => fx.scanB],
+      ['scan_results', 'DELETE FROM public.scan_results WHERE scan_id = $1', () => fx.scanB],
+      ['conversations', 'DELETE FROM public.conversations WHERE id = $1', () => fx.conversationB],
+      [
+        'chat_messages',
+        'DELETE FROM public.chat_messages WHERE conversation_id = $1',
+        () => fx.conversationB,
+      ],
+      ['reminders', 'DELETE FROM public.reminders WHERE id = $1', () => fx.reminderB],
+      ['feedback', 'DELETE FROM public.feedback WHERE id = $1', () => fx.feedbackB],
+      ['usage_limits', 'DELETE FROM public.usage_limits WHERE user_id = $1', () => USER_B],
+      ['profiles', 'DELETE FROM public.profiles WHERE id = $1', () => USER_B],
+    ];
+
+    it.each(deletes)('DELETE on %s has no effect', async (_table, sql, id) => {
+      await expectNoEffect(as(db, asA, sql, [id()]));
+    });
+
+    it('left all of user B data untouched', async () => {
+      expect(await count(db, `SELECT 1 FROM public.plants WHERE name = 'B tomato'`)).toBe(1);
+      expect(await count(db, `SELECT 1 FROM public.scans WHERE id = $1 AND status = 'completed'`, [fx.scanB])).toBe(1);
+      expect(await count(db, `SELECT 1 FROM public.scan_results WHERE scan_id = $1`, [fx.scanB])).toBe(1);
+      expect(await count(db, `SELECT 1 FROM public.chat_messages WHERE content = 'B secret question'`)).toBe(1);
+      expect(await count(db, `SELECT 1 FROM public.reminders WHERE title = 'Water'`)).toBe(1);
+      expect(await count(db, `SELECT 1 FROM public.feedback WHERE comment = 'ok'`)).toBe(1);
+      expect(await count(db, `SELECT 1 FROM public.profiles WHERE display_name = 'pwned'`)).toBe(0);
+      expect(await count(db, `SELECT 1 FROM public.usage_limits WHERE user_id = $1 AND request_count = 3`, [USER_B])).toBe(1);
+    });
+
+    const inserts: [string, string, () => unknown[]][] = [
+      ['plants', `INSERT INTO public.plants (user_id, name) VALUES ($1, 'x')`, () => [USER_B]],
+      [
+        'reminders',
+        `INSERT INTO public.reminders (user_id, title, due_at) VALUES ($1, 'x', now())`,
+        () => [USER_B],
+      ],
+      ['feedback', `INSERT INTO public.feedback (user_id, rating) VALUES ($1, 1)`, () => [USER_B]],
+      ['conversations', `INSERT INTO public.conversations (user_id) VALUES ($1)`, () => [USER_B]],
+      [
+        'chat_messages',
+        `INSERT INTO public.chat_messages (conversation_id, role, content) VALUES ($1, 'user', 'x')`,
+        () => [fx.conversationB],
+      ],
+      [
+        'profiles',
+        `INSERT INTO public.profiles (id) VALUES ($1) ON CONFLICT DO NOTHING`,
+        () => [USER_B],
+      ],
+    ];
+
+    it.each(inserts)('INSERT into %s for user B is rejected', async (_table, sql, params) => {
+      await expect(as(db, asA, sql, params())).rejects.toThrow(DENIED);
+    });
+  });
+
+  describe('server-owned tables are not writable by users', () => {
+    it('user cannot insert their own scan (Edge Function creates scans)', async () => {
+      await expect(
+        as(db, asA, `INSERT INTO public.scans (user_id, storage_path) VALUES ($1, $2)`, [
+          USER_A,
+          `${USER_A}/forged.jpg`,
+        ]),
+      ).rejects.toThrow(DENIED);
+    });
+
+    it('user cannot change the status of their own scan', async () => {
+      await expectNoEffect(
+        as(db, asA, `UPDATE public.scans SET status = 'pending' WHERE id = $1`, [fx.scanA]),
+      );
+    });
+
+    it('user cannot forge or edit AI results for their own scan', async () => {
+      await expectNoEffect(
+        as(db, asA, `UPDATE public.scan_results SET payload = '{"forged":true}' WHERE scan_id = $1`, [
+          fx.scanA,
+        ]),
+      );
+      await expect(
+        as(db, asA, `INSERT INTO public.scan_results (scan_id, payload) VALUES ($1, '{}')`, [
+          fx.scanA,
+        ]),
+      ).rejects.toThrow(DENIED);
+    });
+
+    it('user can still read their own scan and result', async () => {
+      const { rows } = await as(db, asA, `SELECT payload FROM public.scan_results WHERE scan_id = $1`, [
+        fx.scanA,
+      ]);
+      expect(rows).toEqual([{ payload: { plantName: 'A' } }]);
+    });
+
+    it('user cannot write usage_limits', async () => {
+      await expect(
+        as(
+          db,
+          asA,
+          `INSERT INTO public.usage_limits (user_id, action, window_start) VALUES ($1, 'analyze_plant', now())`,
+          [USER_A],
+        ),
+      ).rejects.toThrow(DENIED);
+    });
+  });
+
+  describe('diseases are read-only reference data', () => {
+    it('authenticated users can read', async () => {
+      const { rows } = await as(db, asA, 'SELECT id FROM public.diseases');
+      expect(rows.length).toBeGreaterThanOrEqual(5);
+    });
+
+    it('authenticated users cannot insert', async () => {
+      await expect(
+        as(db, asA, `INSERT INTO public.diseases (common_name, symptoms) VALUES ('fake', 'fake')`),
+      ).rejects.toThrow(DENIED);
+    });
+
+    it('authenticated users cannot update or delete', async () => {
+      await expectNoEffect(as(db, asA, `UPDATE public.diseases SET verified = false`));
+      await expectNoEffect(as(db, asA, `DELETE FROM public.diseases`));
+      expect(await count(db, 'SELECT 1 FROM public.diseases WHERE verified = false')).toBe(0);
+    });
+  });
+
+  describe('private plant-images storage', () => {
+    it('user A cannot list or read user B objects', async () => {
+      const { rows } = await as(db, asA, `SELECT name FROM storage.objects`);
+      expect(rows).toEqual([]);
+    });
+
+    it('user A cannot upload into user B folder', async () => {
+      await expect(
+        as(db, asA, `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('plant-images', $1, $2)`, [
+          `${USER_B}/evil.jpg`,
+          USER_A,
+        ]),
+      ).rejects.toThrow(DENIED);
+    });
+
+    it('user A cannot upload to the bucket root', async () => {
+      await expect(
+        as(db, asA, `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('plant-images', 'root.jpg', $1)`, [
+          USER_A,
+        ]),
+      ).rejects.toThrow(DENIED);
+    });
+
+    it('user A can upload into and read their own folder', async () => {
+      const name = `${USER_A}/1700000001_scan.jpg`;
+      await as(db, asA, `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('plant-images', $1, $2)`, [
+        name,
+        USER_A,
+      ]);
+      const { rows } = await as(db, asA, `SELECT name FROM storage.objects`);
+      expect(rows).toEqual([{ name }]);
+    });
+
+    it('user A cannot update or delete user B objects', async () => {
+      const upd = await as(db, asA, `UPDATE storage.objects SET name = 'moved' WHERE name = $1`, [
+        fx.objectPathB,
+      ]);
+      const del = await as(db, asA, `DELETE FROM storage.objects WHERE name = $1`, [fx.objectPathB]);
+      expect(upd.affectedRows).toBe(0);
+      expect(del.affectedRows).toBe(0);
+      expect(await count(db, `SELECT 1 FROM storage.objects WHERE name = $1`, [fx.objectPathB])).toBe(1);
+    });
+
+    it('anon cannot read any objects', async () => {
+      const { rows } = await as(db, asAnon, `SELECT name FROM storage.objects`);
+      expect(rows).toEqual([]);
+    });
+  });
+
+  describe('SECURITY DEFINER helpers are only callable by service_role', () => {
+    const calls: [string, () => string, () => unknown[]][] = [
+      [
+        'check_and_increment_usage',
+        () => `SELECT * FROM public.check_and_increment_usage($1, 'analyze_plant', 1000, 60)`,
+        () => [USER_B],
+      ],
+      ['delete_scan_cascade', () => 'SELECT public.delete_scan_cascade($1, $2)', () => [fx.scanB, USER_B]],
+      ['delete_user_account', () => 'SELECT public.delete_user_account($1)', () => [USER_B]],
+    ];
+
+    it.each(calls)('authenticated user cannot call %s', async (_name, sql, params) => {
+      await expect(as(db, asA, sql(), params())).rejects.toThrow(/permission denied/);
+    });
+
+    it.each(calls)('anon cannot call %s', async (_name, sql, params) => {
+      await expect(as(db, asAnon, sql(), params())).rejects.toThrow(/permission denied/);
+    });
+
+    it('user B data still exists after the attempted calls', async () => {
+      expect(await count(db, 'SELECT 1 FROM auth.users WHERE id = $1', [USER_B])).toBe(1);
+      expect(await count(db, `SELECT 1 FROM public.scans WHERE id = $1 AND status = 'completed'`, [fx.scanB])).toBe(1);
+    });
+  });
+
+  describe('check_and_increment_usage', () => {
+    it('allows up to the limit then blocks within the same window', async () => {
+      const results: boolean[] = [];
+      for (let i = 0; i < 4; i++) {
+        const { rows } = await as<{ allowed: boolean; current_count: number }>(
+          db,
+          asService,
+          `SELECT * FROM public.check_and_increment_usage($1, 'agricultural_assistant', 3, 60)`,
+          [USER_A],
+        );
+        results.push(rows[0].allowed);
+      }
+      expect(results).toEqual([true, true, true, false]);
+    });
+
+    it('keeps one counter row per user/action/window', async () => {
+      const { rows } = await db.query<{ request_count: number }>(
+        `SELECT request_count FROM public.usage_limits WHERE user_id = $1 AND action = 'agricultural_assistant'`,
+        [USER_A],
+      );
+      expect(rows).toEqual([{ request_count: 4 }]);
+    });
+
+    it('counts concurrent calls without losing increments', async () => {
+      const n = 10;
+      await Promise.all(
+        Array.from({ length: n }, () =>
+          as(db, asService, `SELECT * FROM public.check_and_increment_usage($1, 'delete_scan', 100, 60)`, [
+            USER_A,
+          ]),
+        ),
+      );
+      const { rows } = await db.query<{ request_count: number }>(
+        `SELECT request_count FROM public.usage_limits WHERE user_id = $1 AND action = 'delete_scan'`,
+        [USER_A],
+      );
+      expect(rows).toEqual([{ request_count: n }]);
+    });
+
+    it('rejects invalid limits and windows', async () => {
+      await expect(
+        as(db, asService, `SELECT * FROM public.check_and_increment_usage($1, 'delete_scan', 10, 0)`, [USER_A]),
+      ).rejects.toThrow(/window/i);
+      await expect(
+        as(db, asService, `SELECT * FROM public.check_and_increment_usage($1, 'delete_scan', 0, 60)`, [USER_A]),
+      ).rejects.toThrow(/limit/i);
+    });
+  });
+
+  describe('deletion helpers (service_role)', () => {
+    it('delete_scan_cascade refuses a scan the user does not own', async () => {
+      const { rows } = await as<{ delete_scan_cascade: boolean }>(
+        db,
+        asService,
+        'SELECT public.delete_scan_cascade($1, $2)',
+        [fx.scanB, USER_A],
+      );
+      expect(rows[0].delete_scan_cascade).toBe(false);
+      expect(await count(db, 'SELECT 1 FROM public.scan_results WHERE scan_id = $1', [fx.scanB])).toBe(1);
+    });
+
+    it('delete_scan_cascade soft-deletes the owner scan and removes its result', async () => {
+      const { rows } = await as<{ delete_scan_cascade: boolean }>(
+        db,
+        asService,
+        'SELECT public.delete_scan_cascade($1, $2)',
+        [fx.scanA, USER_A],
+      );
+      expect(rows[0].delete_scan_cascade).toBe(true);
+      const scan = await db.query<{ status: string; storage_path: string }>(
+        'SELECT status, storage_path FROM public.scans WHERE id = $1',
+        [fx.scanA],
+      );
+      expect(scan.rows[0]).toEqual({ status: 'deleted', storage_path: `redacted/${fx.scanA}` });
+      expect(await count(db, 'SELECT 1 FROM public.scan_results WHERE scan_id = $1', [fx.scanA])).toBe(0);
+    });
+
+    it('delete_user_account removes only that user data', async () => {
+      await as(db, asService, 'SELECT public.delete_user_account($1)', [USER_B]);
+      for (const table of ['plants', 'scans', 'conversations', 'reminders', 'feedback', 'usage_limits']) {
+        expect(await count(db, `SELECT 1 FROM public.${table} WHERE user_id = $1`, [USER_B])).toBe(0);
+      }
+      expect(await count(db, 'SELECT 1 FROM public.chat_messages WHERE conversation_id = $1', [fx.conversationB])).toBe(0);
+      expect(await count(db, 'SELECT 1 FROM public.profiles WHERE id = $1', [USER_A])).toBe(1);
+      expect(await count(db, 'SELECT 1 FROM public.plants WHERE user_id = $1', [USER_A])).toBe(0);
+      expect(await count(db, 'SELECT 1 FROM public.scans WHERE user_id = $1', [USER_A])).toBe(1);
+    });
+  });
+});

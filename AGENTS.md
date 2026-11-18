@@ -1,41 +1,55 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# AgriVision AI — Agent guide
 
-## Expo has changed — do not trust your training data
+Educational plant health assistant (Expo + Supabase). Tagline: **Scan. Detect. Protect.**
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## Product rules (do not violate)
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+- Educational guidance only — never claim lab diagnosis or invent confidence %.
+- Demo mode must be clearly labeled; never present demo data as real AI analysis.
+- Never put AI API keys, Supabase **service_role**, or secrets in the mobile app, committed `.env`, or logs.
+- Do not create paid cloud resources without documenting that user approval is required.
+- Do not invent credentials, test results, or claim deployment succeeded if it did not.
+
+## Stack
+
+Expo SDK 58, Expo Router, TypeScript strict, Zustand, TanStack Query, Zod, RHF, i18next (en/te/hi), Supabase (Auth/DB/Storage/Edge), Jest + RNTL.
+
+## Expo caution
+
+Expo APIs change every SDK. Before using Expo/EAS APIs:
+
+1. Read `expo` major version in `package.json`
+2. Prefer `npx expo install <pkg>` for native modules
+3. Check https://docs.expo.dev/llms.txt when unsure
+
+## Layout
+
+- Routes: `app/` (not `src/app/`)
+- App code: `src/`
+- Backend: `supabase/migrations`, `supabase/functions`
+- Tests: `tests/` (never inside `app/`)
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
-
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+npx expo install <package>
+npm start
+npm run typecheck
+npm run lint
+npm test
+npx expo-doctor
 ```
 
-Run lint and typecheck before declaring any task done.
+## AI scan contract
 
-## Navigation & Routing
+`analyze-plant` response must validate against `src/schemas/aiResult.ts` / Edge `schemas.ts`:
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+`schemaVersion`, `plantName`, `assessmentStatus`, `issues`, `educationalNotes`, `careSuggestions`, `disclaimer`, `sourcesSuggested`.
 
-## Building with EAS
+## Security
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+RLS ownership, JWT on Edge Functions, private `plant-images`, rate limits, prompt-injection hardening, account deletion path.
 
-## Rules
+## When blocked
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+If credentials/billing are missing: document the blocker, keep building offline-capable code, and use labeled demo mode for UI verification.
