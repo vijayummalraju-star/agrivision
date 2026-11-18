@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.0",
+  "plantName": "Rice",
+  "assessmentStatus": "possible_issue",
+  "issues": [
+    {
+      "name": "Leaf blast pattern",
+      "description": "Diamond-shaped grey lesions with brown margins.",
+      "severityHint": "high"
+    },
+    {
+      "name": "Nitrogen deficiency pattern",
+      "description": "General yellowing starting on older leaves.",
+      "severityHint": "low"
+    },
+    {
+      "name": "Possible insect feeding",
+      "description": "Irregular holes along leaf edges.",
+      "severityHint": "unknown",
+      "possibleCauses": ["Caterpillars", "Grasshoppers"]
+    }
+  ],
+  "educationalNotes": "Several different patterns are visible. They may be unrelated, so confirm each one separately with a local expert.",
+  "careSuggestions": [
+    "Avoid excess nitrogen while blast-like lesions are present",
+    "Scout the field at dawn for insects"
+  ],
+  "disclaimer": "Educational information only — not a laboratory diagnosis. Consult local experts before treatment.",
+  "sourcesSuggested": ["ICAR", "IRRI Rice Knowledge Bank"]
+}

@@ -1,0 +1,136 @@
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import type { ScanRecord, ScanStore, StoredResult } from "./handler.ts";
+
+const BUCKET = "plant-images";
+const SCAN_COLUMNS = "id, user_id, storage_path, status, updated_at";
+
+type ScanRow = {
+  id: string;
+  user_id: string;
+  storage_path: string;
+  status: ScanRecord["status"];
+  updated_at: string;
+};
+
+function toRecord(row: ScanRow): ScanRecord {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    storagePath: row.storage_path,
+    status: row.status,
+    updatedAt: row.updated_at,
+  };
+}
+
+function check(error: { message: string } | null, op: string): void {
+  if (error) throw new Error(`${op}: ${error.message}`);
+}
+
+/** `getAdmin` is called lazily so missing env surfaces as a handled 500, not a boot crash. */
+export function createSupabaseScanStore(getAdmin: () => SupabaseClient): ScanStore {
+  let client: SupabaseClient | null = null;
+  const lazy = () => (client ??= getAdmin());
+  const admin = {
+    get storage() {
+      return lazy().storage;
+    },
+    from: (table: string) => lazy().from(table),
+  };
+
+  return {
+    async downloadImage(path) {
+      const { data, error } = await admin.storage.from(BUCKET).download(path);
+      if (error || !data) return null;
+      return { bytes: new Uint8Array(await data.arrayBuffer()), type: data.type };
+    },
+
+    async findScan(id) {
+      const { data, error } = await admin
+        .from("scans")
+        .select(SCAN_COLUMNS)
+        .eq("id", id)
+        .maybeSingle();
+      check(error, "findScan");
+      return data ? toRecord(data as ScanRow) : null;
+    },
+
+    async findActiveScanByPath(userId, path) {
+      const { data, error } = await admin
+        .from("scans")
+        .select(SCAN_COLUMNS)
+        .eq("user_id", userId)
+        .eq("storage_path", path)
+        .neq("status", "deleted")
+        .maybeSingle();
+      check(error, "findActiveScanByPath");
+      return data ? toRecord(data as ScanRow) : null;
+    },
+
+    async createScan(input) {
+      const { data, error } = await admin
+        .from("scans")
+        .insert({
+          user_id: input.userId,
+          plant_id: input.plantId,
+          storage_path: input.storagePath,
+          mime_type: input.mimeType,
+          status: "processing",
+        })
+        .select(SCAN_COLUMNS)
+        .single();
+      if (error?.code === "23505") return null;
+      check(error, "createScan");
+      return toRecord(data as ScanRow);
+    },
+
+    async markProcessing(id) {
+      const { error } = await admin
+        .from("scans")
+        .update({ status: "processing", error_message: null })
+        .eq("id", id);
+      check(error, "markProcessing");
+    },
+
+    async markFailed(id, errorCode) {
+      const { error } = await admin
+        .from("scans")
+        .update({ status: "failed", error_message: errorCode })
+        .eq("id", id);
+      if (error) console.error("markFailed", error.message);
+    },
+
+    async markCompleted(id) {
+      const { error } = await admin
+        .from("scans")
+        .update({ status: "completed", error_message: null })
+        .eq("id", id);
+      check(error, "markCompleted");
+    },
+
+    async getResult(scanId) {
+      const { data, error } = await admin
+        .from("scan_results")
+        .select("payload, model_provider, model_name")
+        .eq("scan_id", scanId)
+        .maybeSingle();
+      check(error, "getResult");
+      if (!data) return null;
+      return {
+        analysis: data.payload,
+        provider: data.model_provider,
+        model: data.model_name,
+      } as StoredResult;
+    },
+
+    async saveResult(scanId, result) {
+      const { error } = await admin.from("scan_results").upsert({
+        scan_id: scanId,
+        schema_version: result.analysis.schemaVersion,
+        payload: result.analysis,
+        model_provider: result.provider,
+        model_name: result.model,
+      }, { onConflict: "scan_id" });
+      check(error, "saveResult");
+    },
+  };
+}

@@ -1,0 +1,64 @@
+{
+  "app": {
+    "name": "AgriVision AI",
+    "tagline": "Scan. Detect. Protect."
+  },
+  "tabs": {
+    "home": "Home",
+    "plants": "My Plants",
+    "scan": "Scan",
+    "history": "History",
+    "profile": "Profile"
+  },
+  "auth": {
+    "login": "Sign in",
+    "register": "Create account",
+    "email": "Email",
+    "password": "Password",
+    "displayName": "Your name",
+    "confirmPassword": "Confirm password",
+    "forgot": "Forgot password?",
+    "noAccount": "New here? Create an account",
+    "hasAccount": "Already have an account? Sign in",
+    "verifyTitle": "Verify email",
+    "resetTitle": "Set new password"
+  },
+  "home": {
+    "greeting": "Welcome",
+    "scanCta": "Scan a leaf or stem",
+    "recentScans": "Recent scans",
+    "myPlants": "Your plants"
+  },
+  "scan": {
+    "camera": "Take photo",
+    "gallery": "Choose from gallery",
+    "analyzing": "Analyzing your photo…",
+    "resultTitle": "Scan results",
+    "demoBadge": "Demo — not real AI analysis",
+    "offlineQueued": "Saved offline — will upload when connected"
+  },
+  "plants": {
+    "add": "Add plant",
+    "empty": "No plants yet. Add your crops or garden plants to track scans."
+  },
+  "history": {
+    "title": "Scan history",
+    "empty": "No scans yet. Tap Scan to check a plant."
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "theme": "Theme",
+    "signOut": "Sign out",
+    "deleteAccount": "Delete account",
+    "deleteAccountConfirm": "This permanently deletes your account, plants, scans, photos and chats. This cannot be undone.",
+    "deleteAccountFailed": "Could not delete your account. Check your connection and try again."
+  },
+  "common": {
+    "continue": "Continue",
+    "cancel": "Cancel",
+    "save": "Save",
+    "retry": "Try again",
+    "loading": "Loading…"
+  }
+}

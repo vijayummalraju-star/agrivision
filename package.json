@@ -1,35 +1,94 @@
 {
-  "name": "agri",
+  "name": "agrivision-ai",
   "version": "1.0.0",
   "main": "expo-router/entry",
-  "dependencies": {
-    "expo": "~58.0.26",
-    "expo-constants": "~58.0.16",
-    "expo-font": "~58.0.12",
-    "expo-linking": "~58.0.17",
-    "expo-router": "~58.0.32",
-    "expo-splash-screen": "~58.0.14",
-    "expo-status-bar": "~58.0.5",
-    "expo-symbols": "~58.0.5",
-    "expo-web-browser": "~58.1.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "react-native": "0.88.1",
-    "react-native-reanimated": "4.7.1",
-    "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.30.1",
-    "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0"
-  },
-  "devDependencies": {
-    "@types/react": "~19.3.0",
-    "typescript": "~6.0.3"
-  },
+  "private": true,
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "lint": "expo lint",
+    "format": "prettier --write \"app/**/*.{ts,tsx}\" \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\"",
+    "test": "jest",
+    "test:watch": "jest --watchAll",
+    "test:db": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.db.config.js",
+    "test:edge": "npx --yes deno@2 test --no-prompt --allow-env --allow-read --config supabase/functions/tests/deno.json supabase/functions/tests",
+    "typecheck:edge": "npx --yes deno@2 check --config supabase/functions/tests/deno.json supabase/functions/analyze-plant/index.ts supabase/functions/agricultural-assistant/index.ts supabase/functions/delete-scan/index.ts supabase/functions/delete-account/index.ts supabase/functions/tests",
+    "test:integration": "node scripts/run-integration-tests.mjs"
   },
-  "private": true
+  "jest": {
+    "preset": "jest-expo",
+    "setupFiles": [
+      "<rootDir>/tests/setup.ts"
+    ],
+    "testMatch": [
+      "**/tests/**/*.test.ts",
+      "**/tests/**/*.test.tsx"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/tests/db/",
+      "<rootDir>/tests/integration/"
+    ],
+    "moduleNameMapper": {
+      "^@/(.*)$": "<rootDir>/$1"
+    },
+    "transformIgnorePatterns": [
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|@supabase/.*)"
+    ]
+  },
+  "dependencies": {
+    "@expo/vector-icons": "^15.0.2",
+    "@hookform/resolvers": "^7.0.7",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@supabase/supabase-js": "^2.119.1",
+    "@tanstack/react-query": "^5.108.0",
+    "expo": "~58.0.26",
+    "expo-camera": "~58.0.14",
+    "expo-constants": "~58.0.16",
+    "expo-file-system": "~58.0.14",
+    "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
+    "expo-linking": "~58.0.17",
+    "expo-localization": "~58.0.5",
+    "expo-network": "~58.0.5",
+    "expo-notifications": "~58.1.9",
+    "expo-router": "~58.0.32",
+    "expo-secure-store": "~58.0.3",
+    "expo-splash-screen": "~58.0.14",
+    "expo-status-bar": "~58.0.5",
+    "expo-symbols": "~58.0.5",
+    "expo-web-browser": "~58.1.0",
+    "i18next": "^27.1.5",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-hook-form": "^7.92.0",
+    "react-i18next": "^18.0.2",
+    "react-native": "0.88.1",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-web": "~0.21.4",
+    "react-native-worklets": "0.13.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "@testing-library/react-native": "^14.1.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.6",
+    "@types/react": "~19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "^58.0.4",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.15",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3"
+  }
 }

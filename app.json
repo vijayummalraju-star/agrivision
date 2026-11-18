@@ -1,22 +1,35 @@
 {
   "expo": {
-    "name": "agri",
-    "slug": "agri",
+    "name": "AgriVision AI",
+    "slug": "agrivision-ai",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "agri",
+    "scheme": "agrivision",
     "userInterfaceStyle": "automatic",
+    "primaryColor": "#2E7D32",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.agrivision.ai",
+      "infoPlist": {
+        "NSCameraUsageDescription": "AgriVision AI uses the camera to photograph plants for educational health guidance.",
+        "NSPhotoLibraryUsageDescription": "AgriVision AI lets you choose plant photos from your library for analysis.",
+        "NSMicrophoneUsageDescription": "Microphone access is not required for plant scans."
+      }
     },
     "android": {
+      "package": "com.agrivision.ai",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#E8F5E9",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -31,9 +44,30 @@
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#E8F5E9"
         }
-      ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow AgriVision AI to photograph plants for educational scans."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow AgriVision AI to access photos for plant scans."
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#2E7D32"
+        }
+      ],
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true

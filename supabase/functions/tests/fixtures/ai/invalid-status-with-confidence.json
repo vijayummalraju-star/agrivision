@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0",
+  "plantName": "Tomato",
+  "assessmentStatus": "diseased",
+  "confidence": "97%",
+  "issues": [{ "name": "Late blight", "description": "Verified diagnosis." }],
+  "educationalNotes": "Definitely late blight.",
+  "careSuggestions": [],
+  "disclaimer": "",
+  "sourcesSuggested": []
+}
