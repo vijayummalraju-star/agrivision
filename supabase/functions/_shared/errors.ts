@@ -66,14 +66,25 @@ export type AiErrorCode =
   | "AI_TIMEOUT"
   | "AI_INVALID_RESPONSE";
 
+/** Safe provider-failure fields. Never put keys, tokens, or image bytes here. */
+export type AiProviderLog = {
+  httpStatus?: number;
+  category?: string;
+  stage?: string;
+};
+
 export class AiProviderError extends Error {
+  readonly log: AiProviderLog;
+
   constructor(
     readonly code: AiErrorCode,
     message: string,
     readonly retryAfterSeconds?: number,
+    log: AiProviderLog = {},
   ) {
     super(message);
     this.name = "AiProviderError";
+    this.log = log;
   }
 }
 

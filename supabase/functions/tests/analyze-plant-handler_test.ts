@@ -86,6 +86,12 @@ class MemoryStore implements ScanStore {
     this.set(id, "processing");
     return Promise.resolve();
   }
+  removeScan(id: string) {
+    this.scans.delete(id);
+    this.results.delete(id);
+    this.failures.delete(id);
+    return Promise.resolve();
+  }
   markFailed(id: string, code: string) {
     this.set(id, "failed");
     this.failures.set(id, code);
@@ -279,13 +285,24 @@ Deno.test("missing image returns 404 IMAGE_NOT_FOUND without creating a scan", a
 // ---------------------------------------------------------------------------
 
 Deno.test("rate limited user gets 429 RATE_LIMITED with Retry-After", async () => {
-  const { handle, aiCalls, store } = setup({ rateLimited: true });
+  const { handle, aiCalls, store, rateLimitCalls } = setup({ rateLimited: true });
   const res = await handle(post({ storagePath: PATH_A }));
   assertEquals(res.headers.get("Retry-After"), "3600");
   const { status, body } = await read(res);
   assertEquals([status, body.code], [429, "RATE_LIMITED"]);
   assertEquals(aiCalls.length, 0);
+  assertEquals(rateLimitCalls.length, 1);
   assertEquals(store.scans.size, 0);
+});
+
+Deno.test("a rate limit on an existing failed scan leaves that scan in place", async () => {
+  const { handle, store, aiCalls, rateLimitCalls } = setup({ rateLimited: true });
+  const scan = store.addScan({ userId: USER_A, storagePath: PATH_A, status: "failed" });
+  const { status, body } = await read(await handle(post({ storagePath: PATH_A, scanId: scan.id })));
+  assertEquals([status, body.code], [429, "RATE_LIMITED"]);
+  assertEquals(store.scans.get(scan.id)?.status, "failed");
+  assertEquals(aiCalls.length, 0);
+  assertEquals(rateLimitCalls.length, 1);
 });
 
 Deno.test("prompt injection in symptom notes returns 400 PROMPT_REJECTED", async () => {
@@ -412,11 +429,13 @@ Deno.test("a stale processing scan can be retried", async () => {
 });
 
 Deno.test("concurrent insert conflict returns 409 SCAN_IN_PROGRESS", async () => {
-  const { handle, store, aiCalls } = setup();
+  const { handle, store, aiCalls, rateLimitCalls } = setup();
   store.createConflict = true;
   const { status, body } = await read(await handle(post({ storagePath: PATH_A })));
   assertEquals([status, body.code], [409, "SCAN_IN_PROGRESS"]);
   assertEquals(aiCalls.length, 0);
+  assertEquals(rateLimitCalls.length, 0);
+  assertEquals(store.scans.size, 0);
 });
 
 // ---------------------------------------------------------------------------

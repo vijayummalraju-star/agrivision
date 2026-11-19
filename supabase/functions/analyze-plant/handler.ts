@@ -3,6 +3,7 @@ import {
   AiProviderError,
   aiErrorResponse,
   AuthError,
+  RateLimitError,
   describeError,
   errorResponse,
   internalErrorResponse,
@@ -71,6 +72,12 @@ export interface ScanStore {
     userNotes?: string | null;
   }): Promise<ScanRecord | null>;
   markProcessing(id: string): Promise<void>;
+  /**
+   * Deletes a scan row this request just inserted and then could not use.
+   * A rate-limited insert must not stay behind, because the client deletes
+   * the photo when it receives 429 and would otherwise leave a broken scan.
+   */
+  removeScan(id: string): Promise<void>;
   markFailed(id: string, errorCode: string): Promise<void>;
   /** `summary` is a short copy of the result used to list and search history. */
   markCompleted(id: string, summary?: ScanSummary): Promise<void>;
@@ -102,6 +109,8 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
     const cors = handleCors(req);
     if (cors) return cors;
     if (req.method !== "POST") return methodNotAllowed();
+
+    const requestId = crypto.randomUUID();
 
     try {
       const user = await deps.authenticate(req);
@@ -198,12 +207,11 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
         );
       }
 
-      // Charge only when a model call is about to start. A cached result, a
-      // scan already in progress, a missing plant, or a rejected file must
-      // not use up the hourly allowance.
-      await deps.enforceRateLimit(user.id);
-
+      // Charge only when this request is about to call the model. A cached
+      // result, a scan already in progress, a missing plant, a rejected file,
+      // or a lost insert race must not use up the hourly allowance.
       if (scan) {
+        await deps.enforceRateLimit(user.id);
         await deps.store.markProcessing(scan.id);
       } else {
         scan = await deps.store.createScan({
@@ -222,6 +230,17 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
             { headers: { "Retry-After": "10" } },
           );
         }
+        try {
+          await deps.enforceRateLimit(user.id);
+        } catch (err) {
+          if (err instanceof RateLimitError) {
+            // The app treats 429 as "no scan was created" and deletes the upload.
+            await deps.store.removeScan(scan.id);
+          } else {
+            await deps.store.markFailed(scan.id, "INTERNAL_ERROR");
+          }
+          throw err;
+        }
       }
 
       let analysis: { result: AnalyzePlantResponse; provider: string; model: string };
@@ -237,7 +256,16 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
         const code = err instanceof AiProviderError ? err.code : "INTERNAL_ERROR";
         await deps.store.markFailed(scan.id, code);
         if (err instanceof AiProviderError) {
-          console.error("analyze-plant AI error", describeError(err));
+          console.error(
+            "analyze-plant AI error",
+            JSON.stringify({
+              requestId,
+              httpStatus: err.log.httpStatus ?? null,
+              category: err.log.category ?? err.code,
+              stage: err.log.stage ?? "analyze",
+              reason: describeError(err),
+            }),
+          );
           return aiErrorResponse(err);
         }
         throw err;
