@@ -16,6 +16,10 @@ export const issueSchema = z.object({
   possibleCauses: z.array(z.string().max(500)).max(10).optional(),
 });
 
+/**
+ * Mirrors supabase/functions/_shared/schemas.ts. The first eight fields are the
+ * required AI scan contract; the optional ones are additive.
+ */
 export const analyzePlantResponseSchema = z.object({
   schemaVersion: z.literal(ANALYZE_RESPONSE_VERSION),
   plantName: z.string().max(200).nullable(),
@@ -25,6 +29,10 @@ export const analyzePlantResponseSchema = z.object({
   careSuggestions: z.array(z.string().max(500)).max(15),
   disclaimer: z.string().max(2000),
   sourcesSuggested: z.array(z.string().max(300)).max(10),
+  imageQuality: z.enum(['good', 'fair', 'poor', 'unknown']).optional(),
+  visibleSymptoms: z.array(z.string().max(500)).max(15).optional(),
+  uncertaintyNote: z.string().max(1000).optional(),
+  consultExpert: z.boolean().optional(),
 });
 
 export type AnalyzePlantResponseParsed = z.infer<typeof analyzePlantResponseSchema>;

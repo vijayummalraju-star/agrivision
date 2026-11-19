@@ -25,10 +25,13 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
+      "allowBackup": false,
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.READ_MEDIA_IMAGES",
         "android.permission.POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
       ],
       "predictiveBackGestureEnabled": false
     },
@@ -50,7 +53,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow AgriVision AI to photograph plants for educational scans."
+          "cameraPermission": "Allow AgriVision AI to photograph plants for educational scans.",
+          "recordAudioAndroid": false
         }
       ],
       [

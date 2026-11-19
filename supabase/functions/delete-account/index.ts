@@ -4,6 +4,7 @@ import { getServiceClient } from "../_shared/supabase.ts";
 import { enforceRateLimit } from "../_shared/rateLimit.ts";
 import { deleteAccountRequestSchema } from "../_shared/schemas.ts";
 import {
+  describeError,
   errorResponse,
   internalErrorResponse,
   knownErrorResponse,
@@ -18,7 +19,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return methodNotAllowed();
 
   try {
-    const { user } = await requireUser(req);
+    const { user, authHeader } = await requireUser(req);
 
     const body = await readJsonBody(req);
     if (!body.ok) return body.response;
@@ -37,7 +38,7 @@ Deno.serve(async (req) => {
     try {
       await removeUserImages(admin, user.id);
     } catch (err) {
-      console.error("delete-account storage", (err as Error).message);
+      console.error("delete-account storage", describeError(err));
       return errorResponse("STORAGE_DELETE_FAILED", 500, "Could not delete stored images");
     }
 
@@ -45,6 +46,19 @@ Deno.serve(async (req) => {
       p_user_id: user.id,
     });
     if (rpcErr) throw rpcErr;
+
+    // Revoke refresh tokens on every device. Already-issued access tokens stay
+    // valid until they expire; the profile row is removed with the auth user,
+    // so those tokens can no longer read or create data.
+    try {
+      const jwt = authHeader.slice("Bearer ".length).trim();
+      if (jwt) {
+        const { error: signOutErr } = await admin.auth.admin.signOut(jwt, "global");
+        if (signOutErr) console.error("delete-account signOut", describeError(signOutErr));
+      }
+    } catch (err) {
+      console.error("delete-account signOut", describeError(err));
+    }
 
     // Cascades to public.profiles.
     const { error: authErr } = await admin.auth.admin.deleteUser(user.id);
@@ -54,7 +68,7 @@ Deno.serve(async (req) => {
   } catch (err) {
     const known = knownErrorResponse(err);
     if (known) return known;
-    console.error("delete-account error", err);
+    console.error("delete-account error", describeError(err));
     return internalErrorResponse();
   }
 });

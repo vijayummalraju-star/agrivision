@@ -2,6 +2,16 @@ import { supabase } from '@/src/services/supabase';
 import type { Plant } from '@/src/types/database';
 import type { PlantInput } from '@/src/schemas/plant';
 
+function toRow(input: PlantInput) {
+  return {
+    name: input.name.trim(),
+    species: input.species?.trim() || null,
+    crop_type: input.cropType || null,
+    planting_date: input.plantingDate || null,
+    notes: input.notes?.trim() || null,
+  };
+}
+
 export async function listPlants(userId: string): Promise<Plant[]> {
   const { data, error } = await supabase
     .from('plants')
@@ -21,12 +31,7 @@ export async function getPlant(plantId: string): Promise<Plant | null> {
 export async function createPlant(userId: string, input: PlantInput): Promise<Plant> {
   const { data, error } = await supabase
     .from('plants')
-    .insert({
-      user_id: userId,
-      name: input.name,
-      species: input.species || null,
-      notes: input.notes || null,
-    })
+    .insert({ user_id: userId, ...toRow(input) })
     .select('*')
     .single();
   if (error) throw error;
@@ -36,11 +41,7 @@ export async function createPlant(userId: string, input: PlantInput): Promise<Pl
 export async function updatePlant(plantId: string, input: PlantInput): Promise<Plant> {
   const { data, error } = await supabase
     .from('plants')
-    .update({
-      name: input.name,
-      species: input.species || null,
-      notes: input.notes || null,
-    })
+    .update(toRow(input))
     .eq('id', plantId)
     .select('*')
     .single();
@@ -48,6 +49,7 @@ export async function updatePlant(plantId: string, input: PlantInput): Promise<P
   return data;
 }
 
+/** Scans linked to the plant are kept in History; only the link is removed. */
 export async function deletePlant(plantId: string): Promise<void> {
   const { error } = await supabase.from('plants').delete().eq('id', plantId);
   if (error) throw error;

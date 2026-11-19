@@ -10,9 +10,21 @@ This app is **not** a lab diagnosis and does **not** replace local agricultural 
 - Expo (React Native) Android-first mobile app with TypeScript
 - Supabase Auth, database, private photo storage, Edge Functions
 - AI plant scan via OpenAI or Gemini (keys stay on the server)
-- Disease library, plant diary, field assistant chat
-- English, Telugu, and Hindi
-- Demo mode for UI preview without AI keys
+- My Plants, scan history with search, disease library, plant assistant chat, local reminders
+- English, Telugu, and Hindi (the disease library text itself is English only for now)
+- Works offline for reading saved information; photos taken offline are sent later
+- Demo mode for UI preview without AI keys (always labelled as demo)
+
+### Current status (read this first)
+
+- All automated checks pass (see `docs/development-progress.md` for the exact results).
+- **Not yet verified on a phone:** a real signed-in scan, email links opening the app,
+  reminders firing, and deleting an account.
+- **The live Supabase project is behind this code.** Before the app works against it, the
+  owner must apply the pending migrations, redeploy the Edge Functions and add the redirect
+  URLs — `docs/deployment-checklist.md` part 4a.
+- Not built: profile photo, plant photo, Google sign-in, EAS builds.
+- The privacy policy and terms inside the app are drafts and need the owner's review.
 
 ## Quick start (Windows + Cursor beginner)
 
@@ -91,6 +103,9 @@ npx supabase secrets set AI_PROVIDER=gemini GEMINI_API_KEY=your-key
 ```
 
 3. Put the cloud **Project URL** and **anon** key in `.env` and set `EXPO_PUBLIC_DEMO_MODE=false`.
+4. In the Supabase dashboard → Authentication → URL Configuration, add the redirect URLs
+   `agrivision://**` and, for Expo Go, the `exp://…/--/**` address that `npm start` prints.
+   Without them the email confirmation and password-reset links cannot open the app.
 
 Full step-by-step: **`docs/deployment-checklist.md`**. AI keys go only in Supabase Edge Function secrets — never in `.env`.
 
@@ -102,7 +117,8 @@ Full step-by-step: **`docs/deployment-checklist.md`**. AI keys go only in Supaba
 | `npm run android` | Open on Android |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | ESLint |
-| `npm test` | Jest unit tests |
+| `npm test` | Jest unit and component tests (includes the check that en/te/hi have the same keys) |
+| `npx expo-doctor` | Expo project health check |
 | `npm run test:db` | Apply real migrations to an in-memory Postgres and check RLS (no Docker) |
 | `npm run test:edge` | Edge Function tests in Deno (mocked AI, no keys) |
 | `npm run typecheck:edge` | Type-check Edge Functions with Deno |
@@ -126,6 +142,19 @@ Full step-by-step: **`docs/deployment-checklist.md`**. AI keys go only in Supaba
 - Scan results include an educational disclaimer
 - No confidence percentages are invented for diagnoses
 - Account deletion removes/anonymizes user data (Edge Function)
+- Before the first scan the app asks for consent to send the photo to the server and an AI service
+- Signing out removes unsent photos, cached summaries and scheduled reminders from the phone
+- Reminders are local notifications on one phone; they do not monitor the plant
+
+## Where things are in the app code
+
+| Path | Purpose |
+|------|---------|
+| `app/_layout.tsx` | Starts auth once, guards routes, registers every screen title |
+| `src/hooks/` | One hook per feature (`useScans`, `usePlants`, `useReminders`, `useAssistant`, …) |
+| `src/services/` | Supabase calls, image rules, offline queue, cache, notifications |
+| `src/i18n/locales/` | `en.json`, `te.json`, `hi.json` — add a key to all three or the tests fail |
+| `src/utils/errors.ts` | Turns server error codes into translated messages |
 
 ## Docs
 

@@ -1,4 +1,5 @@
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.0";
+import { describeError } from "../_shared/errors.ts";
 import type { ScanRecord, ScanStore, StoredResult } from "./handler.ts";
 
 const BUCKET = "plant-images";
@@ -66,6 +67,17 @@ export function createSupabaseScanStore(getAdmin: () => SupabaseClient): ScanSto
       return data ? toRecord(data as ScanRow) : null;
     },
 
+    async plantBelongsToUser(plantId, userId) {
+      const { data, error } = await admin
+        .from("plants")
+        .select("id")
+        .eq("id", plantId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      check(error, "plantBelongsToUser");
+      return Boolean(data);
+    },
+
     async createScan(input) {
       const { data, error } = await admin
         .from("scans")
@@ -74,6 +86,8 @@ export function createSupabaseScanStore(getAdmin: () => SupabaseClient): ScanSto
           plant_id: input.plantId,
           storage_path: input.storagePath,
           mime_type: input.mimeType,
+          crop_type: input.cropType ?? null,
+          user_notes: input.userNotes ?? null,
           status: "processing",
         })
         .select(SCAN_COLUMNS)
@@ -96,13 +110,23 @@ export function createSupabaseScanStore(getAdmin: () => SupabaseClient): ScanSto
         .from("scans")
         .update({ status: "failed", error_message: errorCode })
         .eq("id", id);
-      if (error) console.error("markFailed", error.message);
+      if (error) console.error("markFailed", describeError(error));
     },
 
-    async markCompleted(id) {
+    async markCompleted(id, summary) {
       const { error } = await admin
         .from("scans")
-        .update({ status: "completed", error_message: null })
+        .update({
+          status: "completed",
+          error_message: null,
+          ...(summary
+            ? {
+              plant_name: summary.plantName,
+              assessment_status: summary.assessmentStatus,
+              summary: summary.summary,
+            }
+            : {}),
+        })
         .eq("id", id);
       check(error, "markCompleted");
     },

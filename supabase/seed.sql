@@ -3,12 +3,9 @@
 
 BEGIN;
 
-TRUNCATE public.diseases RESTART IDENTITY CASCADE;
-
-INSERT INTO public.diseases (
-  common_name, scientific_name, crops_affected, symptoms,
-  management_cultural, management_chemical, prevention, sources, verified
-) VALUES
+MERGE INTO public.diseases AS d
+USING (
+  VALUES
 (
   'Early blight',
   'Alternaria solani',
@@ -250,6 +247,58 @@ INSERT INTO public.diseases (
   'Crop rotation; deep plowing of sclerotia; avoid lodging.',
   '[{"authority":"IRRI Rice Knowledge Bank","note":"Sheath blight"},{"authority":"FAO Rice pest and disease compendium","note":"Rhizoctonia solani"}]'::jsonb,
   true
-);
+)
+) AS v (
+  common_name, scientific_name, crops_affected, symptoms,
+  management_cultural, management_chemical, prevention, sources, verified
+)
+ON lower(d.common_name) = lower(v.common_name)
+WHEN MATCHED THEN
+  UPDATE SET
+    scientific_name = v.scientific_name,
+    crops_affected = v.crops_affected,
+    symptoms = v.symptoms,
+    management_cultural = v.management_cultural,
+    management_chemical = v.management_chemical,
+    prevention = v.prevention,
+    sources = v.sources,
+    verified = v.verified
+WHEN NOT MATCHED THEN
+  INSERT (
+    common_name, scientific_name, crops_affected, symptoms,
+    management_cultural, management_chemical, prevention, sources, verified
+  )
+  VALUES (
+    v.common_name, v.scientific_name, v.crops_affected, v.symptoms,
+    v.management_cultural, v.management_chemical, v.prevention, v.sources, v.verified
+  );
+
+-- Category follows the kind of organism named in scientific_name.
+-- Phytophthora is an oomycete (water mould), not a true fungus.
+UPDATE public.diseases SET category = 'viral'
+WHERE category IS NULL
+  AND scientific_name ILIKE '%virus%';
+
+UPDATE public.diseases SET category = 'bacterial'
+WHERE category IS NULL
+  AND (scientific_name ILIKE 'Xanthomonas%' OR scientific_name ILIKE 'Streptomyces%');
+
+UPDATE public.diseases SET category = 'oomycete'
+WHERE category IS NULL
+  AND scientific_name ILIKE 'Phytophthora%';
+
+UPDATE public.diseases SET category = 'fungal'
+WHERE category IS NULL
+  AND (
+    scientific_name ILIKE 'Alternaria%'
+    OR scientific_name ILIKE 'Magnaporthe%'
+    OR scientific_name ILIKE 'Puccinia%'
+    OR scientific_name ILIKE 'Exserohilum%'
+    OR scientific_name ILIKE 'Colletotrichum%'
+    OR scientific_name ILIKE 'Oidium%'
+    OR scientific_name ILIKE 'Mycosphaerella%'
+    OR scientific_name ILIKE 'Cercosporidium%'
+    OR scientific_name ILIKE 'Rhizoctonia%'
+  );
 
 COMMIT;

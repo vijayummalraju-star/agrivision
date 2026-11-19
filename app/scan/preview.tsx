@@ -1,63 +1,234 @@
+import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Screen } from '@/src/components/ui/Screen';
-import { Button } from '@/src/components/ui/Button';
-import { TextInput } from '@/src/components/ui/TextInput';
+import { pushOnce } from '@/src/components/navigation/pushOnce';
 import { ImagePreview } from '@/src/components/scan/ImagePreview';
-import { useScanSessionStore } from '@/src/store/scanSessionStore';
+import { openScanTab } from '@/src/components/scan/openScanTab';
+import { Button } from '@/src/components/ui/Button';
+import { Checkbox } from '@/src/components/ui/Checkbox';
+import { ChipGroup } from '@/src/components/ui/ChipGroup';
+import { DemoBanner } from '@/src/components/ui/DisclaimerBanner';
+import { LinkText } from '@/src/components/ui/LinkText';
+import { Notice } from '@/src/components/ui/Notice';
+import { OfflineBanner } from '@/src/components/ui/OfflineBanner';
+import { Screen } from '@/src/components/ui/Screen';
+import { Text } from '@/src/components/ui/Text';
+import { TextInput } from '@/src/components/ui/TextInput';
+import { APP_CONFIG } from '@/src/constants/config';
+import { CROPS } from '@/src/constants/crops';
+import { useAiConsent } from '@/src/hooks/useAiConsent';
 import { useNetwork } from '@/src/hooks/useNetwork';
+import { usePlants } from '@/src/hooks/usePlants';
+import { MAX_SCAN_NOTES } from '@/src/schemas/scan';
+import { persistDraftImage } from '@/src/services/image';
 import { enqueueOfflineScan } from '@/src/services/offline';
+import { useAuthStore } from '@/src/store/authStore';
+import { useOfflineStore } from '@/src/store/offlineStore';
+import { useScanSessionStore } from '@/src/store/scanSessionStore';
 import { spacing } from '@/src/theme';
+import { errorMessageKey } from '@/src/utils/errors';
+import { cropKeyFromValue } from '@/src/utils/format';
 
 export default function PreviewScreen() {
   const { t } = useTranslation();
-  const uri = useScanSessionStore((s) => s.pendingUri);
-  const mimeType = useScanSessionStore((s) => s.mimeType);
-  const plantId = useScanSessionStore((s) => s.plantId);
-  const userNotes = useScanSessionStore((s) => s.userNotes);
-  const setNotes = useScanSessionStore((s) => s.setNotes);
+  const userId = useAuthStore((s) => s.user?.id);
+  const session = useScanSessionStore();
   const { isConnected } = useNetwork();
+  const plants = usePlants();
+  const consent = useAiConsent();
+  const [agreed, setAgreed] = useState(false);
+  const [consentError, setConsentError] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'analyze' | 'draft' | null>(null);
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const actionLock = useRef<'analyze' | 'draft' | null>(null);
+  const mounted = useRef(true);
 
-  if (!uri) {
-    router.replace('/scan/capture');
-    return null;
-  }
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  const analyze = async () => {
-    if (!isConnected) {
-      await enqueueOfflineScan({
-        localUri: uri,
-        mimeType: mimeType ?? undefined,
-        plantId: plantId ?? undefined,
-        userNotes: userNotes ?? undefined,
-      });
-      Alert.alert('Offline', t('scan.offlineQueued'));
-      router.replace('/(tabs)/history');
-      return;
-    }
-    router.push('/scan/analyzing');
+  const uri = session.pendingUri;
+  if (!uri) return session.holdRoute ? null : <ReturnToScanTab />;
+
+  // Demo mode never sends the photo anywhere, so it needs no connection.
+  const offline = !isConnected && !APP_CONFIG.demoMode;
+  const needsConsent = !consent.hasConsent && !APP_CONFIG.demoMode;
+
+  const cropOptions = CROPS.map((crop) => ({ value: crop.key, label: t(`crops.${crop.key}`) }));
+  const plantOptions = (plants.data ?? []).map((plant) => ({ value: plant.id, label: plant.name }));
+
+  const choosePlant = (plantId: string | null) => {
+    session.setPlantId(plantId);
+    const plant = plants.data?.find((item) => item.id === plantId);
+    const plantCrop = cropKeyFromValue(plant?.crop_type);
+    if (plantCrop && !session.cropType) session.setCropType(plantCrop);
   };
 
-  return (
-    <Screen scroll>
-      <ImagePreview uri={uri} />
-      <View style={styles.block}>
-        <TextInput
-          label="Notes (optional)"
-          placeholder="e.g. lower leaves, after rain"
-          value={userNotes ?? ''}
-          onChangeText={setNotes}
-          multiline
-          maxLength={500}
+  const confirmConsent = async (): Promise<boolean> => {
+    if (!needsConsent) return true;
+    if (!agreed) {
+      setConsentError(true);
+      return false;
+    }
+    await consent.grant();
+    return true;
+  };
+
+  const releaseAction = () => {
+    actionLock.current = null;
+    if (mounted.current) setPendingAction(null);
+  };
+
+  const analyze = async () => {
+    if (actionLock.current) return;
+    actionLock.current = 'analyze';
+    setPendingAction('analyze');
+    setErrorKey(null);
+    try {
+      if (!(await confirmConsent()) || !mounted.current) {
+        releaseAction();
+        return;
+      }
+      pushOnce('/scan/analyzing');
+    } catch (error) {
+      if (mounted.current) setErrorKey(errorMessageKey(error, 'errors.scanFailed'));
+      releaseAction();
+    }
+  };
+
+  const saveDraft = async () => {
+    if (actionLock.current || !userId) return;
+    actionLock.current = 'draft';
+    setPendingAction('draft');
+    setErrorKey(null);
+    try {
+      if (!(await confirmConsent()) || !mounted.current) {
+        releaseAction();
+        return;
+      }
+      // Copy the photo into app storage so the draft survives until it is sent.
+      const localUri = await persistDraftImage(uri);
+      await enqueueOfflineScan({
+        userId,
+        localUri,
+        mimeType: session.mimeType ?? undefined,
+        width: session.width ?? undefined,
+        height: session.height ?? undefined,
+        plantId: session.plantId ?? undefined,
+        userNotes: session.userNotes.trim() || undefined,
+        cropType: session.cropType ?? undefined,
+      });
+      await useOfflineStore.getState().refreshQueue(userId);
+      session.finishAndLeave();
+      // Close the scan screens and show the draft in History.
+      router.dismissAll();
+      router.navigate('/(tabs)/history');
+    } catch (error) {
+      if (mounted.current) setErrorKey(errorMessageKey(error, 'errors.draftFailed'));
+      releaseAction();
+    }
+  };
+
+  const actions = (
+    <View style={styles.actions}>
+      {errorKey ? <Notice tone="error" message={t(errorKey)} /> : null}
+      {offline ? (
+        <>
+          <Notice message={t('scan.offlineExplain')} />
+          <Button
+            title={t('scan.saveDraft')}
+            onPress={() => saveDraft()}
+            loading={pendingAction === 'draft'}
+            disabled={pendingAction !== null}
+            fullWidth
+          />
+        </>
+      ) : (
+        <Button
+          title={t('scan.analyze')}
+          onPress={() => analyze()}
+          loading={pendingAction === 'analyze'}
+          disabled={pendingAction !== null}
+          fullWidth
         />
-        <Button title="Analyze photo" onPress={() => void analyze()} fullWidth />
-        <Button title={t('common.cancel')} variant="outline" onPress={() => router.back()} fullWidth />
-      </View>
+      )}
+      <Button
+        title={t('scan.chooseAnother')}
+        variant="outline"
+        onPress={() => router.back()}
+        disabled={pendingAction !== null}
+        fullWidth
+      />
+    </View>
+  );
+
+  return (
+    <Screen scroll footer={actions}>
+      {APP_CONFIG.demoMode ? <DemoBanner /> : null}
+      <OfflineBanner />
+      <ImagePreview uri={uri} imageWidth={session.width} imageHeight={session.height} />
+
+      <ChipGroup
+        label={t('scan.cropLabel')}
+        options={cropOptions}
+        value={cropOptions.find((option) => option.value === session.cropType)?.value ?? null}
+        onChange={session.setCropType}
+        allowNone
+      />
+
+      {plantOptions.length > 0 ? (
+        <ChipGroup
+          label={t('scan.plantLabel')}
+          options={plantOptions}
+          value={session.plantId}
+          onChange={choosePlant}
+          allowNone
+        />
+      ) : null}
+
+      <TextInput
+        label={t('scan.notesLabel')}
+        placeholder={t('scan.notesPlaceholder')}
+        hint={t('scan.notesCount', { used: session.userNotes.length, max: MAX_SCAN_NOTES })}
+        value={session.userNotes}
+        onChangeText={session.setNotes}
+        multiline
+        maxLength={MAX_SCAN_NOTES}
+      />
+
+      {needsConsent ? (
+        <View style={styles.consent}>
+          <Text variant="label">{t('consent.title')}</Text>
+          <Text variant="bodySmall">{t('consent.body')}</Text>
+          <Checkbox
+            checked={agreed}
+            onChange={(value) => {
+              setAgreed(value);
+              setConsentError(false);
+            }}
+            label={t('consent.agree')}
+            error={consentError ? t('consent.required') : undefined}
+          />
+          <LinkText inline label={t('titles.privacy')} onPress={() => pushOnce('/legal/privacy')} />
+        </View>
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  block: { marginTop: spacing.lg, gap: spacing.md },
+  consent: { gap: spacing.sm },
+  actions: { gap: spacing.md },
 });
+
+/** A preview with no photo should land on the Scan tab, not a second capture screen. */
+function ReturnToScanTab() {
+  useEffect(() => {
+    openScanTab();
+  }, []);
+  return null;
+}

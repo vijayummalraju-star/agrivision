@@ -3,11 +3,38 @@ import { APP_CONFIG } from '@/src/constants/config';
 import { EDUCATIONAL_DISCLAIMER } from '@/src/constants/disclaimer';
 import { analyzePlantResponseSchema } from '@/src/schemas/aiResult';
 import type { AnalyzeRequestInput } from '@/src/schemas/scan';
-import type { AnalyzePlantInvokeResult } from '@/src/types/ai';
+import type { AnalyzePlantInvokeResult, AssessmentStatus } from '@/src/types/ai';
 import type { Scan, ScanResultRow } from '@/src/types/database';
-import { uploadPlantImage } from '@/src/services/storage';
-import { toEdgeFunctionError } from '@/src/services/functionErrors';
+import { validateAndCompressImage } from '@/src/services/image';
+import { removePlantImage, uploadPlantImage } from '@/src/services/storage';
+import { EdgeFunctionError, toEdgeFunctionError } from '@/src/services/functionErrors';
+import { ScanCancelledError } from '@/src/utils/errors';
+import type { LocaleCode } from '@/src/store/settingsStore';
 
+/** Real steps of a scan, reported to the loading screen as they happen. */
+export type ScanStage = 'preparing' | 'uploading' | 'analyzing';
+
+export type ScanFilter = 'all' | AssessmentStatus | 'failed';
+
+/**
+ * Server replies returned before a scan row is inserted, so the upload can be
+ * removed. `IMAGE_NOT_FOUND` and `UNAUTHORIZED` are included because this
+ * function never sends a scan id: those replies mean the new object was not
+ * attached to a scan.
+ */
+const NO_SCAN_CREATED = new Set([
+  'RATE_LIMITED',
+  'PROMPT_REJECTED',
+  'INVALID_REQUEST',
+  'INVALID_IMAGE',
+  'INVALID_JSON',
+  'PLANT_NOT_FOUND',
+  'IMAGE_NOT_FOUND',
+  'FORBIDDEN_PATH',
+  'UNAUTHORIZED',
+]);
+
+/** Sample result for demo mode. It is never saved and always labelled as a demo. */
 function demoAnalysis(): AnalyzePlantInvokeResult {
   return {
     scanId: `demo-${Date.now()}`,
@@ -16,6 +43,8 @@ function demoAnalysis(): AnalyzePlantInvokeResult {
       schemaVersion: '1.0',
       plantName: 'Tomato (sample)',
       assessmentStatus: 'possible_issue',
+      imageQuality: 'unknown',
+      visibleSymptoms: ['Brown spots with yellow halos on lower leaves (sample text)'],
       issues: [
         {
           name: 'Leaf spot (educational example)',
@@ -26,29 +55,84 @@ function demoAnalysis(): AnalyzePlantInvokeResult {
         },
       ],
       educationalNotes:
-        'This demo shows how AgriVision presents possible issues. Always inspect multiple leaves and compare with regional extension guides.',
+        'This demo shows how AgriVision presents possible issues. Your photo was not analyzed.',
+      uncertaintyNote: 'This is sample data, not an assessment of your plant.',
+      consultExpert: false,
       careSuggestions: [
         'Avoid overhead watering in the evening',
         'Remove heavily affected lower leaves',
         'Improve spacing for air circulation',
       ],
       disclaimer: EDUCATIONAL_DISCLAIMER,
-      sourcesSuggested: ['Local agricultural extension office', 'Integrated pest management guides'],
+      sourcesSuggested: ['Local agricultural extension office'],
     },
     model: { provider: 'demo', name: 'demo-mode' },
   };
 }
 
-export async function listScans(userId: string, limit = 50): Promise<Scan[]> {
-  const { data, error } = await supabase
+/** Removes characters that have a special meaning in a search filter. */
+export function sanitizeSearchTerm(term: string): string {
+  return term
+    .replace(/[%_,()"'\\*:]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+}
+
+/**
+ * PostgREST `or` filter for history search. The value is quoted so a period
+ * or other reserved character stays inside the search text.
+ */
+export function scanSearchFilter(term: string): string | null {
+  const clean = sanitizeSearchTerm(term);
+  if (!clean) return null;
+  const quoted = `"%${clean.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}%"`;
+  return ['plant_name', 'summary', 'crop_type']
+    .map((column) => `${column}.ilike.${quoted}`)
+    .join(',');
+}
+
+export async function listScansPage(params: {
+  userId: string;
+  page: number;
+  pageSize?: number;
+  search?: string;
+  filter?: ScanFilter;
+  plantId?: string;
+}): Promise<Scan[]> {
+  const pageSize = params.pageSize ?? APP_CONFIG.historyPageSize;
+  const from = params.page * pageSize;
+
+  let query = supabase
     .from('scans')
     .select('*')
-    .eq('user_id', userId)
+    .eq('user_id', params.userId)
     .neq('status', 'deleted')
     .order('created_at', { ascending: false })
-    .limit(limit);
+    .range(from, from + pageSize - 1);
+
+  if (params.plantId) query = query.eq('plant_id', params.plantId);
+
+  const filter = params.filter ?? 'all';
+  if (filter === 'failed') query = query.eq('status', 'failed');
+  else if (filter !== 'all') query = query.eq('assessment_status', filter);
+
+  const searchFilter = params.search ? scanSearchFilter(params.search) : null;
+  if (searchFilter) query = query.or(searchFilter);
+
+  const { data, error } = await query;
   if (error) throw error;
   return data ?? [];
+}
+
+export async function countScans(userId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from('scans')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .neq('status', 'deleted');
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export async function getScan(scanId: string): Promise<Scan | null> {
@@ -67,52 +151,106 @@ export async function getScanResult(scanId: string): Promise<ScanResultRow | nul
   return data;
 }
 
-export async function analyzePlantFromImage(params: {
-  userId: string;
-  localUri: string;
-  mimeType?: string;
-  plantId?: string;
-  userNotes?: string;
-}): Promise<AnalyzePlantInvokeResult> {
+async function invokeAnalyze(
+  body: AnalyzeRequestInput,
+  signal?: AbortSignal,
+): Promise<AnalyzePlantInvokeResult> {
+  const { data, error } = await supabase.functions.invoke('analyze-plant', {
+    body,
+    signal,
+    timeout: APP_CONFIG.scanTimeoutMs,
+  });
+  if (signal?.aborted) throw new ScanCancelledError();
+  if (error) throw await toEdgeFunctionError(error);
+
+  const payload = data as {
+    scanId?: unknown;
+    analysis?: unknown;
+    model?: { provider: string; name: string };
+  } | null;
+
+  const parsed = analyzePlantResponseSchema.safeParse(payload?.analysis);
+  if (!parsed.success || typeof payload?.scanId !== 'string') {
+    // Never show a result that does not match the contract.
+    throw new EdgeFunctionError('Unexpected analysis format', 'AI_INVALID_RESPONSE', 502);
+  }
+
+  return { scanId: payload.scanId, analysis: parsed.data, model: payload.model, isDemo: false };
+}
+
+export async function analyzePlantFromImage(
+  params: {
+    userId: string;
+    localUri: string;
+    mimeType?: string;
+    width?: number;
+    height?: number;
+    plantId?: string;
+    userNotes?: string;
+    cropType?: string;
+    locale?: LocaleCode;
+  },
+  options: { onStage?: (stage: ScanStage) => void; signal?: AbortSignal } = {},
+): Promise<AnalyzePlantInvokeResult> {
+  const { onStage, signal } = options;
+  const checkCancelled = () => {
+    if (signal?.aborted) throw new ScanCancelledError();
+  };
+
+  onStage?.('preparing');
   if (APP_CONFIG.demoMode) {
     return demoAnalysis();
   }
 
-  const { storagePath, mimeType } = await uploadPlantImage(
-    params.userId,
-    params.localUri,
-    params.mimeType,
-  );
+  const prepared = await validateAndCompressImage({
+    uri: params.localUri,
+    mimeType: params.mimeType,
+    width: params.width,
+    height: params.height,
+  });
+  checkCancelled();
 
-  const body: AnalyzeRequestInput = {
-    storagePath,
-    plantId: params.plantId,
-    mimeType,
-    userNotes: params.userNotes,
-  };
+  onStage?.('uploading');
+  const storagePath = await uploadPlantImage(params.userId, prepared);
 
-  const { data, error } = await supabase.functions.invoke('analyze-plant', { body });
-  if (error) throw await toEdgeFunctionError(error);
-
-  const payload = data as {
-    scanId: string;
-    analysis: unknown;
-    model?: { provider: string; name: string };
-  };
-
-  const parsed = analyzePlantResponseSchema.safeParse(payload.analysis);
-  if (!parsed.success) {
-    throw new Error('Unexpected analysis format from server');
+  // Once the request is sent the server may have created the scan, even if the
+  // user cancels; from then on the image belongs to that scan.
+  let requestSent = false;
+  try {
+    checkCancelled();
+    onStage?.('analyzing');
+    requestSent = true;
+    return await invokeAnalyze(
+      {
+        storagePath,
+        plantId: params.plantId,
+        userNotes: params.userNotes?.trim() || undefined,
+        cropType: params.cropType || undefined,
+        locale: params.locale,
+      },
+      signal,
+    );
+  } catch (error) {
+    const noScan =
+      (error instanceof EdgeFunctionError && error.code !== null && NO_SCAN_CREATED.has(error.code)) ||
+      (error instanceof ScanCancelledError && !requestSent);
+    if (noScan) await removePlantImage(storagePath);
+    throw error;
   }
-
-  return {
-    scanId: payload.scanId,
-    analysis: parsed.data,
-    model: payload.model,
-    isDemo: false,
-  };
 }
 
+/** Runs the analysis again for a scan that failed (same image, same scan row). */
+export async function retryScan(scan: Scan, locale?: LocaleCode): Promise<AnalyzePlantInvokeResult> {
+  return invokeAnalyze({
+    scanId: scan.id,
+    storagePath: scan.storage_path,
+    userNotes: scan.user_notes ?? undefined,
+    cropType: scan.crop_type ?? undefined,
+    locale,
+  });
+}
+
+/** Deletes the scan, its result, its feedback and its stored image. */
 export async function deleteScan(scanId: string): Promise<void> {
   const { error } = await supabase.functions.invoke('delete-scan', {
     body: { scanId },

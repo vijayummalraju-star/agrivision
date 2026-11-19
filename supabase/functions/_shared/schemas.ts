@@ -16,12 +16,19 @@ export const ALLOWED_IMAGE_MIME_TYPES = [
   "image/heic",
 ] as const;
 
+/** Languages the app can ask the AI to answer in. */
+export const SUPPORTED_LOCALES = ["en", "te", "hi"] as const;
+export const localeSchema = z.enum(SUPPORTED_LOCALES);
+export type Locale = z.infer<typeof localeSchema>;
+
 export const analyzePlantRequestSchema = z.object({
   storagePath: z.string().min(3).max(512),
   scanId: z.string().uuid().optional(),
   plantId: z.string().uuid().optional(),
   mimeType: z.enum(ALLOWED_IMAGE_MIME_TYPES).optional(),
   userNotes: z.string().max(2000).optional(),
+  cropType: z.string().max(60).optional(),
+  locale: localeSchema.optional(),
 });
 
 export type AnalyzePlantRequest = z.infer<typeof analyzePlantRequestSchema>;
@@ -33,6 +40,11 @@ export const issueSchema = z.object({
   possibleCauses: z.array(z.string().max(500)).max(10).optional(),
 });
 
+/**
+ * The eight required fields are the AI scan contract (AGENTS.md).
+ * The optional fields below them are additive: results saved before they
+ * existed still validate.
+ */
 export const analyzePlantResponseSchema = z.object({
   schemaVersion: z.literal(ANALYZE_RESPONSE_VERSION),
   plantName: z.string().max(200).nullable(),
@@ -42,6 +54,10 @@ export const analyzePlantResponseSchema = z.object({
   careSuggestions: z.array(z.string().max(500)).max(15),
   disclaimer: z.string().max(2000),
   sourcesSuggested: z.array(z.string().max(300)).max(10),
+  imageQuality: z.enum(["good", "fair", "poor", "unknown"]).optional(),
+  visibleSymptoms: z.array(z.string().max(500)).max(15).optional(),
+  uncertaintyNote: z.string().max(1000).optional(),
+  consultExpert: z.boolean().optional(),
 });
 
 export type AnalyzePlantResponse = z.infer<typeof analyzePlantResponseSchema>;
@@ -49,6 +65,7 @@ export type AnalyzePlantResponse = z.infer<typeof analyzePlantResponseSchema>;
 export const agriculturalAssistantRequestSchema = z.object({
   conversationId: z.string().uuid().optional(),
   message: z.string().min(1).max(4000),
+  locale: localeSchema.optional(),
   plantContext: z
     .object({
       plantName: z.string().max(200).optional(),

@@ -1,7 +1,19 @@
-import type { Session, User } from '@supabase/supabase-js';
+import type { Session } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
 import { supabase } from '@/src/services/supabase';
 import { toEdgeFunctionError } from '@/src/services/functionErrors';
+import { useAuthStore } from '@/src/store/authStore';
 import type { Profile } from '@/src/types/database';
+import { hasAuthLinkParams, isRecoveryAuthLink, parseAuthLink } from '@/src/utils/authLinks';
+
+/**
+ * Deep link back into the app. In a development or store build this is
+ * `agrivision://...`; in Expo Go it is an `exp://` address. Both must be listed
+ * under Supabase → Authentication → URL Configuration → Redirect URLs.
+ */
+function appLink(path: string): string {
+  return Linking.createURL(path);
+}
 
 export async function signInWithEmail(email: string, password: string) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -9,21 +21,38 @@ export async function signInWithEmail(email: string, password: string) {
   return data;
 }
 
+/**
+ * The profile row is created by the `handle_new_user` database trigger, so no
+ * client write is needed (and none is possible before the email is confirmed).
+ */
 export async function signUpWithEmail(email: string, password: string, displayName: string) {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
       data: { display_name: displayName },
+      emailRedirectTo: appLink('/login'),
     },
   });
   if (error) throw error;
-  return data;
+  return { user: data.user, session: data.session };
 }
 
+export async function resendConfirmationEmail(email: string) {
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email,
+    options: { emailRedirectTo: appLink('/login') },
+  });
+  if (error) throw error;
+}
+
+/** Signs out everywhere; if the network is down, still clears this device. */
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
-  if (error) throw error;
+  if (error) {
+    await supabase.auth.signOut({ scope: 'local' });
+  }
 }
 
 export async function deleteAccount() {
@@ -37,24 +66,58 @@ export async function deleteAccount() {
 
 export async function sendPasswordReset(email: string) {
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: 'agrivision://reset-password',
+    redirectTo: appLink('/reset-password'),
   });
   if (error) throw error;
+}
+
+export type AuthLinkSessionKind = 'signedIn' | 'recovery';
+
+/**
+ * Exchanges a PKCE `code` from a confirmation or password-reset deep link for a
+ * session. Only PKCE codes paired with a verifier stored on this device are
+ * accepted; raw URL tokens and token hashes are ignored.
+ */
+export async function createSessionFromLink(url: string | null): Promise<AuthLinkSessionKind | false> {
+  const params = parseAuthLink(url);
+  if (params.errorDescription) {
+    const redirectError = new Error(params.errorDescription) as Error & { code?: string };
+    if (params.errorCode) redirectError.code = params.errorCode;
+    throw redirectError;
+  }
+  if (!hasAuthLinkParams(params) || !params.code) return false;
+
+  const { data, error } = await supabase.auth.exchangeCodeForSession(
+    params.code,
+    params.flowId ? { flowId: params.flowId } : undefined,
+  );
+  if (error) throw error;
+
+  const redirectType = (data as { redirectType?: string | null } | null)?.redirectType;
+  return redirectType === 'recovery' || isRecoveryAuthLink(url) ? 'recovery' : 'signedIn';
+}
+
+/** Uses the 6-digit code from the email (when the email template includes one). */
+export async function verifyEmailCode(email: string, token: string, type: 'signup' | 'recovery') {
+  const { data, error } = await supabase.auth.verifyOtp({ email, token, type });
+  if (error) throw error;
+  return data;
 }
 
 export async function updatePassword(password: string) {
   const { error } = await supabase.auth.updateUser({ password });
   if (error) throw error;
+  useAuthStore.getState().setPasswordRecovery(false);
 }
 
-export async function verifyEmailOtp(email: string, token: string) {
-  const { data, error } = await supabase.auth.verifyOtp({
+/** Confirms the current password before allowing a change from Settings. */
+export async function changePassword(email: string, currentPassword: string, newPassword: string) {
+  const { error: signInError } = await supabase.auth.signInWithPassword({
     email,
-    token,
-    type: 'signup',
+    password: currentPassword,
   });
-  if (error) throw error;
-  return data;
+  if (signInError) throw signInError;
+  await updatePassword(newPassword);
 }
 
 export async function getSession(): Promise<Session | null> {
@@ -63,9 +126,7 @@ export async function getSession(): Promise<Session | null> {
   return data.session;
 }
 
-export function onAuthStateChange(
-  callback: (event: string, session: Session | null) => void,
-) {
+export function onAuthStateChange(callback: (event: string, session: Session | null) => void) {
   const { data } = supabase.auth.onAuthStateChange(callback);
   return data.subscription;
 }
@@ -80,10 +141,23 @@ export async function fetchProfile(userId: string): Promise<Profile | null> {
   return data;
 }
 
-export async function upsertProfile(user: User, displayName?: string) {
-  const { error } = await supabase.from('profiles').upsert({
-    id: user.id,
-    display_name: displayName ?? user.user_metadata?.display_name ?? null,
-  });
+export type EditableProfileFields = Pick<Profile, 'display_name' | 'locale' | 'ai_consent_at'>;
+
+export async function updateProfile(
+  userId: string,
+  changes: Partial<EditableProfileFields>,
+): Promise<Profile> {
+  const allowed: Partial<EditableProfileFields> = {};
+  if (changes.display_name !== undefined) allowed.display_name = changes.display_name;
+  if (changes.locale !== undefined) allowed.locale = changes.locale;
+  if (changes.ai_consent_at !== undefined) allowed.ai_consent_at = changes.ai_consent_at;
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .update(allowed)
+    .eq('id', userId)
+    .select('*')
+    .single();
   if (error) throw error;
+  return data;
 }

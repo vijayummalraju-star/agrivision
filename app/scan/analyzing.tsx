@@ -1,56 +1,208 @@
-import { useEffect } from 'react';
-import { Alert } from 'react-native';
-import { router } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { router, useNavigation } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { pushOnce } from '@/src/components/navigation/pushOnce';
+import { openScanTab } from '@/src/components/scan/openScanTab';
+import { Button } from '@/src/components/ui/Button';
+import { DemoBanner } from '@/src/components/ui/DisclaimerBanner';
+import { Notice } from '@/src/components/ui/Notice';
 import { Screen } from '@/src/components/ui/Screen';
-import { Loading } from '@/src/components/ui/Loading';
 import { Text } from '@/src/components/ui/Text';
-import { useAnalyzePlant } from '@/src/hooks/useScans';
+import { APP_CONFIG } from '@/src/constants/config';
+import { cropEnglishName } from '@/src/constants/crops';
+import { useLocale } from '@/src/hooks/useLocale';
+import { scanKeys } from '@/src/hooks/useScans';
+import { useTheme } from '@/src/hooks/useTheme';
+import { queryClient } from '@/src/services/queryClient';
+import { analyzePlantFromImage, type ScanStage } from '@/src/services/scans';
+import { useAuthStore } from '@/src/store/authStore';
 import { useScanSessionStore } from '@/src/store/scanSessionStore';
+import { iconSize, spacing } from '@/src/theme';
+import { errorMessageKey, ScanCancelledError } from '@/src/utils/errors';
+
+const STAGES: ScanStage[] = ['preparing', 'uploading', 'analyzing'];
 
 export default function AnalyzingScreen() {
   const { t } = useTranslation();
-  const analyze = useAnalyzePlant();
-  const uri = useScanSessionStore((s) => s.pendingUri);
-  const mimeType = useScanSessionStore((s) => s.mimeType);
-  const plantId = useScanSessionStore((s) => s.plantId);
-  const userNotes = useScanSessionStore((s) => s.userNotes);
-  const setLastResult = useScanSessionStore((s) => s.setLastResult);
+  const { colors } = useTheme();
+  const locale = useLocale();
+  const navigation = useNavigation();
+  const [stage, setStage] = useState<ScanStage>('preparing');
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  const started = useRef(false);
+  const running = useRef(false);
+  const cancelRequested = useRef(false);
+  const mounted = useRef(true);
 
-  useEffect(() => {
-    if (!uri) {
-      router.replace('/scan/capture');
+  // While a scan is running, Android back does not leave and does not cancel.
+  // Cancel is the only exit. The error screen allows back. Logout and a finished
+  // scan can still dismiss this screen; unmount aborts the request.
+  const blockHardwareBack = !errorKey;
+
+  const run = useCallback(async () => {
+    if (running.current) return;
+    running.current = true;
+    const userId = useAuthStore.getState().user?.id;
+    const session = useScanSessionStore.getState();
+    if (!userId || !session.pendingUri) {
+      running.current = false;
+      openScanTab();
       return;
     }
 
-    analyze.mutate(
-      {
-        localUri: uri,
-        mimeType: mimeType ?? undefined,
-        plantId: plantId ?? undefined,
-        userNotes: userNotes ?? undefined,
-      },
-      {
-        onSuccess: (result) => {
-          setLastResult(result);
-          router.replace(`/scan/result/${result.scanId}`);
+    const abort = new AbortController();
+    controller.current = abort;
+    cancelRequested.current = false;
+    setErrorKey(null);
+    setCancelling(false);
+    setStage('preparing');
+
+    try {
+      const result = await analyzePlantFromImage(
+        {
+          userId,
+          localUri: session.pendingUri,
+          mimeType: session.mimeType ?? undefined,
+          width: session.width ?? undefined,
+          height: session.height ?? undefined,
+          plantId: session.plantId ?? undefined,
+          userNotes: session.userNotes,
+          // The AI is given the English crop name.
+          cropType: cropEnglishName(session.cropType),
+          locale,
         },
-        onError: (error) => {
-          Alert.alert('Analysis failed', error instanceof Error ? error.message : 'Please try again', [
-            { text: 'Back', onPress: () => router.replace('/scan/preview') },
-          ]);
-        },
-      },
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+        { onStage: setStage, signal: abort.signal },
+      );
+      void queryClient.invalidateQueries({ queryKey: scanKeys.all });
+      if (!mounted.current) return;
+      useScanSessionStore.getState().setLastResult(result);
+      // Leave only the tabs underneath, so "back" does not return to the photo.
+      router.dismissAll();
+      pushOnce(`/scan/result/${result.scanId}`);
+    } catch (error) {
+      // A failed scan may already be saved on the server; refresh History.
+      void queryClient.invalidateQueries({ queryKey: scanKeys.all });
+      if (!mounted.current) return;
+      if (error instanceof ScanCancelledError || abort.signal.aborted) {
+        router.back();
+        return;
+      }
+      setErrorKey(errorMessageKey(error, 'errors.scanFailed'));
+    } finally {
+      running.current = false;
+    }
+  }, [locale]);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void run();
+  }, [run]);
+
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: false, headerShown: false });
+  }, [navigation]);
+
+  useEffect(() => {
+    if (!blockHardwareBack) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => subscription.remove();
+  }, [blockHardwareBack]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      // Logout or a completed navigation leaves this screen and stops the request.
+      mounted.current = false;
+      controller.current?.abort();
+    };
   }, []);
 
+  const cancel = () => {
+    if (cancelRequested.current) return;
+    cancelRequested.current = true;
+    setCancelling(true);
+    controller.current?.abort();
+  };
+
+  if (errorKey) {
+    return (
+      <Screen scroll>
+        <View style={styles.center}>
+          <Ionicons name="alert-circle-outline" size={iconSize.xl} color={colors.error} accessibilityElementsHidden />
+          <Text variant="title" style={styles.centerText}>
+            {t('scan.failedTitle')}
+          </Text>
+          <Notice tone="error" message={t(errorKey)} />
+          <Text secondary variant="bodySmall" style={styles.centerText}>
+            {t('scan.failedNoResult')}
+          </Text>
+          <Button title={t('common.retry')} onPress={() => run()} fullWidth />
+          <Button title={t('common.back')} variant="outline" onPress={() => router.back()} fullWidth />
+        </View>
+      </Screen>
+    );
+  }
+
+  const activeIndex = STAGES.indexOf(stage);
+
   return (
-    <Screen>
-      <Loading message={t('scan.analyzing')} />
-      <Text secondary style={{ textAlign: 'center', marginTop: 16 }}>
-        Keep the app open while we upload and analyze your photo.
-      </Text>
+    <Screen scroll>
+      <View style={styles.center}>
+        {APP_CONFIG.demoMode ? <DemoBanner /> : null}
+        <ActivityIndicator size="large" color={colors.primary} accessibilityLabel={t('common.loading')} />
+        <Text variant="title" style={styles.centerText} accessibilityLiveRegion="polite">
+          {t(`scan.stages.${stage}`)}
+        </Text>
+
+        <View style={styles.steps}>
+          {STAGES.map((item, index) => {
+            const done = index < activeIndex;
+            const active = index === activeIndex;
+            return (
+              <View key={item} style={styles.step}>
+                <Ionicons
+                  name={done ? 'checkmark-circle' : active ? 'ellipse' : 'ellipse-outline'}
+                  size={iconSize.sm}
+                  color={done || active ? colors.primary : colors.border}
+                  accessibilityElementsHidden
+                />
+                <Text variant="bodySmall" secondary={!done && !active} style={styles.stepText}>
+                  {t(`scan.stages.${item}`)}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+
+        <Text secondary variant="bodySmall" style={styles.centerText}>
+          {t('scan.keepOpen')}
+        </Text>
+        <Button
+          title={t('common.cancel')}
+          variant="outline"
+          onPress={cancel}
+          loading={cancelling}
+          fullWidth
+        />
+        {stage === 'analyzing' ? (
+          <Text secondary variant="caption" style={styles.centerText}>
+            {t('scan.cancelNote')}
+          </Text>
+        ) : null}
+      </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  center: { gap: spacing.lg, paddingVertical: spacing.xl },
+  centerText: { textAlign: 'center' },
+  steps: { gap: spacing.sm, alignSelf: 'stretch' },
+  step: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  stepText: { flex: 1, minWidth: 0 },
+});

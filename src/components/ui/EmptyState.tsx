@@ -18,7 +18,7 @@ export function EmptyState({ title, description, actionLabel, onAction, icon = '
   return (
     <View style={styles.wrap}>
       <Ionicons name={icon} size={48} color={colors.primary} accessibilityElementsHidden />
-      <Text variant="subtitle">{title}</Text>
+      <Text variant="subtitle" style={styles.desc}>{title}</Text>
       {description ? (
         <Text secondary style={styles.desc}>
           {description}
@@ -30,6 +30,12 @@ export function EmptyState({ title, description, actionLabel, onAction, icon = '
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xxxl },
+  wrap: {
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.xxxl,
+    paddingHorizontal: spacing.lg,
+    width: '100%',
+  },
   desc: { textAlign: 'center' },
 });

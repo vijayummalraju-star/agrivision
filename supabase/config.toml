@@ -6,7 +6,7 @@ project_id = "agrivision-ai"
 [api]
 enabled = true
 port = 54321
-schemas = ["public", "storage", "graphql_public"]
+schemas = ["public", "graphql_public"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
@@ -44,17 +44,18 @@ file_size_limit = "10MiB"
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:3000"
-additional_redirect_urls = ["https://127.0.0.1:3000"]
+additional_redirect_urls = ["https://127.0.0.1:3000", "agrivision://**"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10
 enable_signup = true
 enable_anonymous_sign_ins = false
+minimum_password_length = 8
 
 [auth.email]
 enabled = true
 double_confirm_changes = true
-enable_confirmations = false
+enable_confirmations = true
 
 [edge_runtime]
 enabled = true
@@ -64,14 +65,18 @@ inspector_port = 8083
 [analytics]
 enabled = false
 
+# The gateway's `verify_jwt` check was built for the legacy shared JWT secret.
+# This project signs user tokens with an asymmetric ES256 key, so every function
+# verifies the caller itself: `requireUser()` in _shared/auth.ts asks Supabase
+# Auth to validate the token and must be the first call in every handler.
 [functions.analyze-plant]
-verify_jwt = true
+verify_jwt = false
 
 [functions.agricultural-assistant]
-verify_jwt = true
+verify_jwt = false
 
 [functions.delete-scan]
-verify_jwt = true
+verify_jwt = false
 
 [functions.delete-account]
-verify_jwt = true
+verify_jwt = false

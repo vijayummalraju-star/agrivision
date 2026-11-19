@@ -1,109 +1,239 @@
-import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { openSettings } from 'expo-linking';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Screen } from '@/src/components/ui/Screen';
-import { Text } from '@/src/components/ui/Text';
+import { pushOnce } from '@/src/components/navigation/pushOnce';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
+import { ChipGroup } from '@/src/components/ui/ChipGroup';
+import { LinkText } from '@/src/components/ui/LinkText';
+import { Notice } from '@/src/components/ui/Notice';
+import { OfflineBanner } from '@/src/components/ui/OfflineBanner';
+import { Screen } from '@/src/components/ui/Screen';
+import { Text } from '@/src/components/ui/Text';
 import { useAuth } from '@/src/hooks/useAuth';
-import { useSettingsStore, type LocaleCode, type ThemePreference } from '@/src/store/settingsStore';
-import { setAppLanguage } from '@/src/i18n';
+import { useLocale } from '@/src/hooks/useLocale';
+import { reminderKeys } from '@/src/hooks/useReminders';
+import { useTheme } from '@/src/hooks/useTheme';
+import { SUPPORTED_LOCALES } from '@/src/i18n';
+import { cancelAllReminders, ensureNotificationPermissions } from '@/src/services/notifications';
+import { useSettingsStore, type ThemePreference } from '@/src/store/settingsStore';
 import { spacing } from '@/src/theme';
+import { errorMessageKey } from '@/src/utils/errors';
 
-const locales: { code: LocaleCode; label: string }[] = [
-  { code: 'en', label: 'English' },
-  { code: 'te', label: 'తెలుగు' },
-  { code: 'hi', label: 'हिन्दी' },
-];
-
-const themes: ThemePreference[] = ['system', 'light', 'dark'];
+const THEMES: ThemePreference[] = ['system', 'light', 'dark'];
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
-  const { logout, deleteAccount } = useAuth();
-  const [deleting, setDeleting] = useState(false);
+  const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const { logout, deleteAccount, saveProfile } = useAuth();
+  const locale = useLocale();
+  const setLocale = useSettingsStore((s) => s.setLocale);
+  const themePreference = useSettingsStore((s) => s.themePreference);
+  const setThemePreference = useSettingsStore((s) => s.setThemePreference);
+  const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
+  const setNotificationsEnabled = useSettingsStore((s) => s.setNotificationsEnabled);
 
-  const confirmDeleteAccount = () => {
-    Alert.alert(t('settings.deleteAccount'), t('settings.deleteAccountConfirm'), [
+  const [busy, setBusy] = useState<'logout' | 'delete' | null>(null);
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [notificationsDenied, setNotificationsDenied] = useState(false);
+  const notificationsLock = useRef(false);
+
+  const toggleNotifications = async (value: boolean) => {
+    if (notificationsLock.current) return;
+    notificationsLock.current = true;
+    setNotificationsDenied(false);
+    try {
+      if (!value) {
+        setNotificationsEnabled(false);
+        await cancelAllReminders();
+        void queryClient.invalidateQueries({ queryKey: reminderKeys.all });
+        return;
+      }
+      const allowed = await ensureNotificationPermissions();
+      setNotificationsEnabled(allowed);
+      setNotificationsDenied(!allowed);
+    } finally {
+      notificationsLock.current = false;
+    }
+  };
+
+  const confirmLogout = () => {
+    Alert.alert(t('settings.signOut'), t('settings.signOutConfirm'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
-        text: t('settings.deleteAccount'),
-        style: 'destructive',
+        text: t('settings.signOut'),
         onPress: async () => {
-          setDeleting(true);
+          setBusy('logout');
+          setErrorKey(null);
           try {
-            await deleteAccount();
-          } catch {
-            Alert.alert(t('settings.deleteAccount'), t('settings.deleteAccountFailed'));
-          } finally {
-            setDeleting(false);
+            // The route guard opens the sign-in screen once the session is gone.
+            await logout();
+          } catch (error) {
+            setErrorKey(errorMessageKey(error, 'errors.generic'));
+            setBusy(null);
           }
         },
       },
     ]);
   };
-  const locale = useSettingsStore((s) => s.locale);
-  const setLocale = useSettingsStore((s) => s.setLocale);
-  const themePreference = useSettingsStore((s) => s.themePreference);
-  const setThemePreference = useSettingsStore((s) => s.setThemePreference);
+
+  const runDelete = async () => {
+    setBusy('delete');
+    setErrorKey(null);
+    try {
+      await deleteAccount();
+    } catch (error) {
+      setErrorKey(errorMessageKey(error, 'errors.deleteAccountFailed'));
+      setBusy(null);
+    }
+  };
+
+  const confirmDeleteAccount = () => {
+    Alert.alert(t('settings.deleteAccount'), t('settings.deleteAccountConfirm'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.continue'),
+        style: 'destructive',
+        onPress: () => {
+          Alert.alert(t('settings.deleteAccountFinalTitle'), t('settings.deleteAccountFinalBody'), [
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('settings.deleteAccount'), style: 'destructive', onPress: () => void runDelete() },
+          ]);
+        },
+      },
+    ]);
+  };
 
   return (
     <Screen scroll>
+      <OfflineBanner />
+
       <Card>
-        <Text variant="subtitle">{t('settings.language')}</Text>
-        <View style={styles.row}>
-          {locales.map((l) => (
-            <Pressable
-              key={l.code}
-              accessibilityRole="button"
-              onPress={() => {
-                setLocale(l.code);
-                setAppLanguage(l.code);
-              }}
-              style={[styles.chip, locale === l.code && styles.chipActive]}
-            >
-              <Text variant="bodySmall">{l.label}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <ChipGroup
+          label={t('settings.language')}
+          options={SUPPORTED_LOCALES.map((item) => ({ value: item.code, label: item.label }))}
+          value={locale}
+          onChange={(value) => {
+            if (!value) return;
+            setLocale(value);
+            // Remembered on the account as well; not essential if it fails.
+            saveProfile({ locale: value }).catch(() => undefined);
+          }}
+        />
       </Card>
 
       <Card>
-        <Text variant="subtitle">{t('settings.theme')}</Text>
-        <View style={styles.row}>
-          {themes.map((th) => (
-            <Pressable
-              key={th}
-              accessibilityRole="button"
-              onPress={() => setThemePreference(th)}
-              style={[styles.chip, themePreference === th && styles.chipActive]}
-            >
-              <Text variant="bodySmall">{th}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <ChipGroup
+          label={t('settings.theme')}
+          options={THEMES.map((value) => ({ value, label: t(`settings.themes.${value}`) }))}
+          value={themePreference}
+          onChange={(value) => value && setThemePreference(value)}
+        />
       </Card>
 
-      <Button title={t('settings.signOut')} variant="outline" onPress={() => void logout()} fullWidth />
-      <Button
-        title={t('settings.deleteAccount')}
-        variant="danger"
-        onPress={confirmDeleteAccount}
-        loading={deleting}
-        fullWidth
-      />
+      <Card>
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityLabel={t('settings.notifications')}
+          accessibilityHint={t('settings.notificationsBody')}
+          accessibilityState={{ checked: notificationsEnabled, disabled: busy !== null }}
+          disabled={busy !== null}
+          onPress={() => void toggleNotifications(!notificationsEnabled)}
+          style={styles.switchRow}
+        >
+          <View style={styles.switchText}>
+            <Text variant="label">{t('settings.notifications')}</Text>
+            <Text secondary variant="bodySmall">
+              {t('settings.notificationsBody')}
+            </Text>
+          </View>
+          <Switch
+            value={notificationsEnabled}
+            onValueChange={(value) => void toggleNotifications(value)}
+            trackColor={{ true: colors.primary, false: colors.border }}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            pointerEvents="none"
+          />
+        </Pressable>
+        {notificationsDenied ? (
+          <Notice
+            tone="warning"
+            title={t('reminders.deniedTitle')}
+            message={t('reminders.deniedBody')}
+            actionLabel={t('common.openSettings')}
+            onAction={() => void openSettings()}
+          />
+        ) : null}
+      </Card>
+
+      <Card>
+        <Text variant="label">{t('settings.account')}</Text>
+        <LinkText
+          label={t('titles.editProfile')}
+          onPress={() => pushOnce('/settings/edit-profile')}
+        />
+        <LinkText
+          label={t('titles.changePassword')}
+          onPress={() => pushOnce('/settings/change-password')}
+        />
+        <LinkText
+          label={t('titles.feedback')}
+          onPress={() => pushOnce('/settings/feedback')}
+        />
+      </Card>
+
+      <Card>
+        <Text variant="label">{t('settings.legal')}</Text>
+        <LinkText
+          label={t('titles.privacy')}
+          onPress={() => pushOnce('/legal/privacy')}
+        />
+        <LinkText
+          label={t('titles.terms')}
+          onPress={() => pushOnce('/legal/terms')}
+        />
+        <LinkText
+          label={t('titles.about')}
+          onPress={() => pushOnce('/legal/about')}
+        />
+      </Card>
+
+      {errorKey ? <Notice tone="error" message={t(errorKey)} /> : null}
+
+      <View style={styles.actions}>
+        <Button
+          title={t('settings.signOut')}
+          variant="outline"
+          onPress={confirmLogout}
+          loading={busy === 'logout'}
+          disabled={busy !== null}
+          fullWidth
+        />
+        <Button
+          title={t('settings.deleteAccount')}
+          variant="danger"
+          onPress={confirmDeleteAccount}
+          loading={busy === 'delete'}
+          disabled={busy !== null}
+          fullWidth
+        />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 48,
+    flexWrap: 'wrap',
   },
-  chipActive: { backgroundColor: '#E8F5E9', borderColor: '#2E7D32' },
+  switchText: { flex: 1, minWidth: 0, gap: spacing.xs },
+  actions: { gap: spacing.lg },
 });

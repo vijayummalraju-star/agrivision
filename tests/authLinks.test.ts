@@ -1,0 +1,195 @@
+import { renderHook, waitFor } from '@testing-library/react-native';
+import { AuthPKCECodeVerifierMissingError } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
+import { router, useSegments } from 'expo-router';
+import { resetProcessedAuthLinks, useAuthLink } from '@/src/hooks/useAuthLink';
+import { createSessionFromLink } from '@/src/services/auth';
+import { supabase } from '@/src/services/supabase';
+import { useAuthStore } from '@/src/store/authStore';
+import { hasAuthLinkParams, isRecoveryAuthLink, parseAuthLink } from '@/src/utils/authLinks';
+
+jest.mock('expo-linking', () => ({
+  ...jest.requireActual('expo-linking'),
+  useLinkingURL: jest.fn(() => null),
+}));
+
+jest.mock('expo-router', () => ({
+  router: { replace: jest.fn() },
+  useSegments: jest.fn(() => ['(auth)', 'login']),
+}));
+
+describe('parseAuthLink', () => {
+  it('returns nothing for a missing link', () => {
+    expect(parseAuthLink(null)).toEqual({});
+    expect(parseAuthLink(undefined)).toEqual({});
+    expect(parseAuthLink('')).toEqual({});
+  });
+
+  it('reads a PKCE code and optional sb_flow_id from the query string', () => {
+    const params = parseAuthLink('agrivision://login?code=abc-123&sb_flow_id=flow_12345678');
+    expect(params).toMatchObject({ code: 'abc-123', flowId: 'flow_12345678' });
+    expect(hasAuthLinkParams(params)).toBe(true);
+  });
+
+  it('ignores raw access_token and refresh_token in # or ? (prevents session fixation)', () => {
+    const fromHash = parseAuthLink(
+      'agrivision://reset-password#access_token=aaa&refresh_token=bbb&type=recovery',
+    );
+    expect(hasAuthLinkParams(fromHash)).toBe(false);
+    expect('accessToken' in fromHash).toBe(false);
+    expect('refreshToken' in fromHash).toBe(false);
+
+    const fromQuery = parseAuthLink(
+      'agrivision://login?access_token=aaa&refresh_token=bbb',
+    );
+    expect(hasAuthLinkParams(fromQuery)).toBe(false);
+    expect(hasAuthLinkParams(parseAuthLink('agrivision://verify#access_token=only'))).toBe(false);
+  });
+
+  it('ignores URL token_hash parameters', () => {
+    const params = parseAuthLink('exp://192.168.1.5:8081/--/verify?token_hash=h4sh&type=signup');
+    expect(hasAuthLinkParams(params)).toBe(false);
+    expect('tokenHash' in params).toBe(false);
+  });
+
+  it('does not accept a code placed in the URL fragment', () => {
+    const params = parseAuthLink('agrivision://login#code=fragment-code');
+    expect(params.code).toBeUndefined();
+    expect(hasAuthLinkParams(params)).toBe(false);
+  });
+
+  it('decodes error_description and error_code', () => {
+    const params = parseAuthLink(
+      'agrivision://reset-password#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid%20or+has+expired',
+    );
+    expect(params).toMatchObject({
+      errorCode: 'otp_expired',
+      errorDescription: 'Email link is invalid or has expired',
+    });
+    expect(hasAuthLinkParams(params)).toBe(false);
+  });
+
+  it('ignores a plain link and malformed pairs', () => {
+    expect(hasAuthLinkParams(parseAuthLink('agrivision://reset-password'))).toBe(false);
+    expect(parseAuthLink('agrivision://verify?code=%E0%A4%A&type=signup')).toMatchObject({
+      code: undefined,
+      type: 'signup',
+    });
+  });
+});
+
+describe('isRecoveryAuthLink', () => {
+  it('recognises reset-password paths and type=recovery', () => {
+    expect(isRecoveryAuthLink('agrivision://reset-password?code=abc-123')).toBe(true);
+    expect(isRecoveryAuthLink('exp://192.168.1.5:8081/--/reset-password?code=abc-123')).toBe(true);
+    expect(isRecoveryAuthLink('agrivision://login?code=abc-123&type=recovery')).toBe(true);
+    expect(isRecoveryAuthLink('agrivision://login?code=abc-123')).toBe(false);
+    expect(isRecoveryAuthLink(null)).toBe(false);
+  });
+});
+
+describe('createSessionFromLink & useAuthLink (PKCE-only)', () => {
+  const mockUseLinkingURL = Linking.useLinkingURL as jest.Mock;
+  const mockUseSegments = useSegments as jest.Mock;
+  const mockReplace = router.replace as jest.Mock;
+
+  let exchangeSpy: jest.SpyInstance;
+  let setSessionSpy: jest.SpyInstance;
+  let verifyOtpSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    resetProcessedAuthLinks();
+    useAuthStore.getState().reset();
+    mockUseLinkingURL.mockReturnValue(null);
+    mockUseSegments.mockReturnValue(['(auth)', 'login']);
+    mockReplace.mockClear();
+
+    exchangeSpy = jest.spyOn(supabase.auth, 'exchangeCodeForSession');
+    setSessionSpy = jest.spyOn(supabase.auth, 'setSession');
+    verifyOtpSpy = jest.spyOn(supabase.auth, 'verifyOtp');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('exchanges a PKCE code (and forwards sb_flow_id when present)', async () => {
+    exchangeSpy.mockResolvedValue({
+      data: { user: { id: 'u1' }, session: { access_token: 't' }, redirectType: null },
+      error: null,
+    });
+
+    await expect(createSessionFromLink('agrivision://login?code=pkce-1')).resolves.toBe('signedIn');
+    expect(exchangeSpy).toHaveBeenCalledWith('pkce-1', undefined);
+
+    await expect(
+      createSessionFromLink('agrivision://login?code=pkce-2&sb_flow_id=flow_abcdefgh'),
+    ).resolves.toBe('signedIn');
+    expect(exchangeSpy).toHaveBeenCalledWith('pkce-2', { flowId: 'flow_abcdefgh' });
+
+    expect(setSessionSpy).not.toHaveBeenCalled();
+    expect(verifyOtpSpy).not.toHaveBeenCalled();
+  });
+
+  it('refuses implicit access_token/refresh_token and token_hash links without calling Supabase Auth', async () => {
+    await expect(
+      createSessionFromLink('agrivision://login#access_token=evil&refresh_token=evil'),
+    ).resolves.toBe(false);
+    await expect(
+      createSessionFromLink('agrivision://verify?token_hash=evil_hash&type=signup'),
+    ).resolves.toBe(false);
+
+    expect(exchangeSpy).not.toHaveBeenCalled();
+    expect(setSessionSpy).not.toHaveBeenCalled();
+    expect(verifyOtpSpy).not.toHaveBeenCalled();
+  });
+
+  it('navigates to /(auth)/reset-password when a PKCE recovery link is exchanged from another screen', async () => {
+    exchangeSpy.mockResolvedValue({
+      data: { user: { id: 'u1' }, session: { access_token: 't' }, redirectType: 'recovery' },
+      error: null,
+    });
+    mockUseLinkingURL.mockReturnValue('agrivision://login?code=recovery-code-1');
+    mockUseSegments.mockReturnValue(['(auth)', 'login']);
+
+    const { result } = await renderHook(() => useAuthLink());
+
+    await waitFor(() => {
+      expect(result.current).toEqual({ status: 'signedIn' });
+    });
+    expect(useAuthStore.getState().passwordRecovery).toBe(true);
+    expect(mockReplace).toHaveBeenCalledWith('/(auth)/reset-password');
+  });
+
+  it('does not re-navigate when already on reset-password', async () => {
+    exchangeSpy.mockResolvedValue({
+      data: { user: { id: 'u1' }, session: { access_token: 't' }, redirectType: null },
+      error: null,
+    });
+    mockUseLinkingURL.mockReturnValue('agrivision://reset-password?code=recovery-code-2');
+    mockUseSegments.mockReturnValue(['(auth)', 'reset-password']);
+
+    const { result } = await renderHook(() => useAuthLink());
+
+    await waitFor(() => {
+      expect(result.current).toEqual({ status: 'signedIn' });
+    });
+    expect(useAuthStore.getState().passwordRecovery).toBe(true);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('surfaces errors.linkWrongDevice when AuthPKCECodeVerifierMissingError occurs', async () => {
+    exchangeSpy.mockResolvedValue({
+      data: { user: null, session: null },
+      error: new AuthPKCECodeVerifierMissingError(),
+    });
+    mockUseLinkingURL.mockReturnValue('agrivision://reset-password?code=other-device-code');
+    mockUseSegments.mockReturnValue(['(auth)', 'reset-password']);
+
+    const { result } = await renderHook(() => useAuthLink());
+
+    await waitFor(() => {
+      expect(result.current).toEqual({ status: 'error', errorKey: 'errors.linkWrongDevice' });
+    });
+  });
+});

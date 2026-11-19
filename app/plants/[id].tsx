@@ -1,63 +1,81 @@
-import { useEffect } from 'react';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, StyleSheet, View } from 'react-native';
-import { useForm, Controller } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Screen } from '@/src/components/ui/Screen';
-import { Text } from '@/src/components/ui/Text';
-import { TextInput } from '@/src/components/ui/TextInput';
+import { useTranslation } from 'react-i18next';
+import { pushOnce } from '@/src/components/navigation/pushOnce';
+import { ScanCard } from '@/src/components/scan/ScanCard';
 import { Button } from '@/src/components/ui/Button';
+import { Card } from '@/src/components/ui/Card';
+import { EmptyState } from '@/src/components/ui/EmptyState';
+import { ErrorState } from '@/src/components/ui/ErrorState';
 import { Loading } from '@/src/components/ui/Loading';
-import { plantSchema, type PlantInput } from '@/src/schemas/plant';
-import { useDeletePlant, usePlant, useUpdatePlant } from '@/src/hooks/usePlants';
+import { Notice } from '@/src/components/ui/Notice';
+import { OfflineBanner } from '@/src/components/ui/OfflineBanner';
+import { Screen } from '@/src/components/ui/Screen';
+import { SectionHeader } from '@/src/components/ui/SectionHeader';
+import { SkeletonList } from '@/src/components/ui/Skeleton';
+import { Text } from '@/src/components/ui/Text';
+import { useLocale } from '@/src/hooks/useLocale';
+import { useDeletePlant, usePlant } from '@/src/hooks/usePlants';
+import { useScanHistory } from '@/src/hooks/useScans';
 import { spacing } from '@/src/theme';
+import { errorMessageKey } from '@/src/utils/errors';
+import { cropKeyFromValue, formatDate } from '@/src/utils/format';
 
 export default function PlantDetailScreen() {
+  const { t } = useTranslation();
+  const locale = useLocale();
   const { id } = useLocalSearchParams<{ id: string }>();
   const plant = usePlant(id);
-  const update = useUpdatePlant();
+  const scans = useScanHistory({ plantId: id });
   const remove = useDeletePlant();
-
-  const { control, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<PlantInput>({
-    resolver: zodResolver(plantSchema),
-  });
-
-  useEffect(() => {
-    if (plant.data) {
-      reset({ name: plant.data.name, species: plant.data.species ?? '', notes: plant.data.notes ?? '' });
-    }
-  }, [plant.data, reset]);
+  const [deleteErrorKey, setDeleteErrorKey] = useState<string | null>(null);
+  const deleteLock = useRef(false);
 
   if (plant.isLoading) return <Loading />;
-  if (!plant.data) {
+  if (plant.isError) {
     return (
       <Screen>
-        <Text>Plant not found</Text>
+        <ErrorState
+          message={t(errorMessageKey(plant.error, 'errors.loadFailed'))}
+          onRetry={() => void plant.refetch()}
+          retrying={plant.isFetching}
+        />
+      </Screen>
+    );
+  }
+  const row = plant.data;
+  if (!row) {
+    return (
+      <Screen>
+        <EmptyState title={t('errors.plantNotFound')} />
       </Screen>
     );
   }
 
-  const plantRow = plant.data;
+  const cropKey = cropKeyFromValue(row.crop_type);
+  const linkedScans = scans.data?.pages.flat() ?? [];
 
-  const onSubmit = async (values: PlantInput) => {
-    if (!plantRow) return;
-    try {
-      await update.mutateAsync({ id: plantRow.id, input: values });
-      Alert.alert('Saved');
-    } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not update');
-    }
-  };
-
-  const onDelete = () => {
-    if (!plantRow) return;
-    Alert.alert('Delete plant?', 'This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
+  const confirmDelete = () => {
+    Alert.alert(t('plants.deleteTitle'), t('plants.deleteBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () => {
-          void remove.mutateAsync(plantRow.id).then(() => router.back());
+          if (deleteLock.current) return;
+          deleteLock.current = true;
+          setDeleteErrorKey(null);
+          remove.mutate(row.id, {
+            onSuccess: () => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/(tabs)/plants');
+            },
+            onError: (error) => {
+              deleteLock.current = false;
+              setDeleteErrorKey(errorMessageKey(error, 'errors.deleteFailed'));
+            },
+          });
         },
       },
     ]);
@@ -65,24 +83,100 @@ export default function PlantDetailScreen() {
 
   return (
     <Screen scroll>
-      <View style={styles.form}>
-        <Controller control={control} name="name" render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput label="Name" onBlur={onBlur} onChangeText={onChange} value={value} error={errors.name?.message} />
-        )} />
-        <Controller control={control} name="species" render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput label="Species" onBlur={onBlur} onChangeText={onChange} value={value ?? ''} />
-        )} />
-        <Controller control={control} name="notes" render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput label="Notes" multiline onBlur={onBlur} onChangeText={onChange} value={value ?? ''} />
-        )} />
-        <Button title="Save" onPress={() => void handleSubmit(onSubmit)()} loading={isSubmitting} fullWidth />
-        <Button title="Scan this plant" onPress={() => router.push('/scan/capture')} variant="secondary" fullWidth />
-        <Button title="Delete" variant="danger" onPress={onDelete} fullWidth />
+      <OfflineBanner />
+      <Text variant="title">{row.name}</Text>
+
+      <Card>
+        <Detail label={t('plants.cropType')} value={cropKey ? t(`crops.${cropKey}`) : row.crop_type} />
+        <Detail label={t('plants.species')} value={row.species} />
+        <Detail
+          label={t('plants.plantingDate')}
+          value={row.planting_date ? formatDate(row.planting_date, locale) : null}
+        />
+        <Detail label={t('plants.notes')} value={row.notes} />
+        <Detail label={t('plants.added')} value={formatDate(row.created_at, locale)} />
+      </Card>
+
+      <View style={styles.actions}>
+        <Button
+          title={t('plants.scanThis')}
+          onPress={() =>
+            pushOnce({ pathname: '/scan/capture', params: { plantId: row.id } })
+          }
+          fullWidth
+        />
+        <Button
+          title={t('plants.edit')}
+          variant="outline"
+          onPress={() => pushOnce(`/plants/edit/${row.id}`)}
+          fullWidth
+        />
+        <Button
+          title={t('plants.addReminder')}
+          variant="outline"
+          onPress={() => pushOnce({ pathname: '/reminders/new', params: { plantId: row.id } })}
+          fullWidth
+        />
       </View>
+
+      <SectionHeader title={t('plants.scansTitle')} />
+      {scans.isLoading ? (
+        <SkeletonList count={2} />
+      ) : scans.isError ? (
+        <ErrorState
+          message={t(errorMessageKey(scans.error, 'errors.loadFailed'))}
+          onRetry={() => void scans.refetch()}
+          retrying={scans.isFetching}
+        />
+      ) : linkedScans.length === 0 ? (
+        <Text secondary>{t('plants.noScans')}</Text>
+      ) : (
+        linkedScans.map((scan) => (
+          <ScanCard
+            key={scan.id}
+            scan={scan}
+            onPress={() => pushOnce(`/scan/result/${scan.id}`)}
+          />
+        ))
+      )}
+      {scans.hasNextPage ? (
+        <Button
+          title={t('common.loadMore')}
+          variant="outline"
+          onPress={() => void scans.fetchNextPage()}
+          loading={scans.isFetchingNextPage}
+          fullWidth
+        />
+      ) : null}
+
+      {deleteErrorKey ? <Notice tone="error" message={t(deleteErrorKey)} /> : null}
+      <Button
+        title={t('plants.delete')}
+        variant="danger"
+        onPress={confirmDelete}
+        loading={remove.isPending}
+        fullWidth
+        style={styles.delete}
+      />
     </Screen>
   );
 }
 
+function Detail({ label, value }: { label: string; value: string | null | undefined }) {
+  if (!value) return null;
+  return (
+    <View style={styles.detail}>
+      <Text secondary variant="caption">
+        {label}
+      </Text>
+      <Text style={styles.detailValue}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  form: { gap: spacing.md },
+  actions: { gap: spacing.md },
+  detail: { gap: spacing.xs, marginBottom: spacing.sm },
+  detailValue: { flexShrink: 1 },
+  delete: { marginTop: spacing.lg },
 });

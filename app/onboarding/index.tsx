@@ -1,115 +1,196 @@
-import { useCallback, useRef, useState } from 'react';
-import { Dimensions, FlatList, ListRenderItem, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  FlatList,
+  ListRenderItem,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/src/components/ui/Button';
+import { LinkText } from '@/src/components/ui/LinkText';
 import { Screen } from '@/src/components/ui/Screen';
 import { Text } from '@/src/components/ui/Text';
-import { Button } from '@/src/components/ui/Button';
 import { APP_CONFIG } from '@/src/constants/config';
-import { spacing } from '@/src/theme';
 import { useTheme } from '@/src/hooks/useTheme';
+import { spacing } from '@/src/theme';
 
-type Slide = { key: string; title: string; body: string };
+type Slide = { key: 'scan' | 'learn' | 'protect'; icon: keyof typeof Ionicons.glyphMap };
 
 const slides: Slide[] = [
-  {
-    key: '1',
-    title: 'Scan your crops',
-    body: 'Take a clear photo of leaves, stems, or fruit. Good light helps the model see details.',
-  },
-  {
-    key: '2',
-    title: 'Learn what you see',
-    body: 'AgriVision highlights possible issues and care tips — for education, not lab diagnosis.',
-  },
-  {
-    key: '3',
-    title: 'Protect your field',
-    body: 'Save plants, review scan history, and explore the disease library in your language.',
-  },
+  { key: 'scan', icon: 'camera-outline' },
+  { key: 'learn', icon: 'book-outline' },
+  { key: 'protect', icon: 'shield-checkmark-outline' },
 ];
 
 export default function OnboardingScreen() {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const [index, setIndex] = useState(0);
+  const [page, setPage] = useState({ width: 0, height: 0 });
   const listRef = useRef<FlatList<Slide>>(null);
-  const width = Dimensions.get('window').width - spacing.lg * 2;
+  const indexRef = useRef(0);
+  const programmatic = useRef(false);
+
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
 
   const finish = async () => {
-    await AsyncStorage.setItem(APP_CONFIG.onboardingKey, '1');
-    router.replace('/');
+    try {
+      await AsyncStorage.setItem(APP_CONFIG.onboardingKey, '1');
+    } catch {
+      // Onboarding will simply be shown again next time.
+    }
+    router.replace('/(auth)/login');
   };
 
-  const onViewableItemsChanged = useCallback(
-    (info: { viewableItems: { index?: number | null }[] }) => {
-      const next = info.viewableItems[0]?.index;
-      if (typeof next === 'number') {
-        setIndex(next);
-      }
-    },
-    [],
+  const onCarouselLayout = (event: LayoutChangeEvent) => {
+    const width = Math.round(event.nativeEvent.layout.width);
+    const height = Math.round(event.nativeEvent.layout.height);
+    setPage((current) => (current.width === width && current.height === height ? current : { width, height }));
+  };
+
+  useEffect(() => {
+    if (page.width <= 0) return;
+    programmatic.current = true;
+    listRef.current?.scrollToIndex({ index: indexRef.current, animated: false });
+  }, [page.width]);
+
+  const goTo = (next: number) => {
+    const clamped = Math.min(Math.max(next, 0), slides.length - 1);
+    programmatic.current = true;
+    setIndex(clamped);
+    listRef.current?.scrollToIndex({ index: clamped, animated: true });
+  };
+
+  const onMomentumScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (page.width <= 0) return;
+    if (programmatic.current) {
+      programmatic.current = false;
+      return;
+    }
+    const next = Math.round(event.nativeEvent.contentOffset.x / page.width);
+    const clamped = Math.min(Math.max(next, 0), slides.length - 1);
+    setIndex((current) => (current === clamped ? current : clamped));
+  };
+
+  const renderItem: ListRenderItem<Slide> = useCallback(
+    ({ item }) => (
+      <View testID={`onboarding-slide-${item.key}`} style={{ width: page.width, height: page.height }}>
+        <ScrollView
+          style={styles.slideScroll}
+          contentContainerStyle={styles.slide}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator={false}
+        >
+          <Ionicons name={item.icon} size={64} color={colors.primary} accessibilityElementsHidden />
+          <Text variant="display">{t(`onboarding.${item.key}.title`)}</Text>
+          <Text secondary>{t(`onboarding.${item.key}.body`)}</Text>
+        </ScrollView>
+      </View>
+    ),
+    [colors.primary, page.height, page.width, t],
   );
 
-  const renderItem: ListRenderItem<Slide> = ({ item }) => (
-    <View style={[styles.slide, { width }]}>
-      <Text variant="display">{item.title}</Text>
-      <Text secondary style={styles.body}>
-        {item.body}
-      </Text>
-    </View>
-  );
+  const isLast = index === slides.length - 1;
 
   return (
-    <Screen>
-      <Text variant="title" style={{ color: colors.primary }}>
-        {APP_CONFIG.name}
-      </Text>
-      <Text secondary>{APP_CONFIG.tagline}</Text>
+    <Screen
+      footer={
+        isLast ? (
+          <Button title={t('onboarding.start')} onPress={() => finish()} fullWidth />
+        ) : (
+          <Button title={t('onboarding.next')} onPress={() => goTo(index + 1)} fullWidth />
+        )
+      }
+    >
+      <View style={styles.header}>
+        <View style={styles.brand}>
+          <Text variant="title" style={{ color: colors.primary }}>
+            {t('app.name')}
+          </Text>
+          <Text secondary>{t('app.tagline')}</Text>
+        </View>
+        {!isLast ? <LinkText label={t('onboarding.skip')} onPress={() => finish()} /> : null}
+      </View>
 
-      <FlatList
-        ref={listRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        data={slides}
-        keyExtractor={(item) => item.key}
-        renderItem={renderItem}
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={{ viewAreaCoveragePercentThreshold: 60 }}
-        style={styles.carousel}
-      />
+      <View style={styles.carousel} onLayout={onCarouselLayout} testID="onboarding-carousel">
+        <FlatList
+          ref={listRef}
+          style={styles.list}
+          horizontal
+          pagingEnabled
+          scrollEnabled={page.width > 0}
+          showsHorizontalScrollIndicator={false}
+          data={slides}
+          extraData={page}
+          keyExtractor={(item) => item.key}
+          renderItem={renderItem}
+          onMomentumScrollEnd={onMomentumScrollEnd}
+          getItemLayout={(_, itemIndex) => ({
+            length: page.width,
+            offset: page.width * itemIndex,
+            index: itemIndex,
+          })}
+          onScrollToIndexFailed={(info) => {
+            listRef.current?.scrollToOffset({
+              offset: Math.max(page.width, 1) * info.index,
+              animated: false,
+            });
+          }}
+        />
+      </View>
+
+      <Text secondary variant="bodySmall" accessibilityLiveRegion="polite" style={styles.progress}>
+        {t('onboarding.progress', { current: index + 1, total: slides.length })}
+      </Text>
 
       <View style={styles.dots}>
-        {slides.map((s, i) => (
-          <View
-            key={s.key}
-            style={[styles.dot, { backgroundColor: i === index ? colors.primary : colors.border }]}
-          />
+        {slides.map((slide, i) => (
+          <Pressable
+            key={slide.key}
+            accessibilityRole="button"
+            accessibilityLabel={`${t(`onboarding.${slide.key}.title`)}. ${t('onboarding.progress', {
+              current: i + 1,
+              total: slides.length,
+            })}`}
+            accessibilityState={{ selected: i === index }}
+            onPress={() => goTo(i)}
+            style={styles.dotHit}
+          >
+            <View
+              style={[styles.dot, { backgroundColor: i === index ? colors.primary : colors.border }]}
+            />
+          </Pressable>
         ))}
       </View>
 
-      {index < slides.length - 1 ? (
-        <Button
-          title="Next"
-          onPress={() => listRef.current?.scrollToIndex({ index: index + 1, animated: true })}
-          fullWidth
-        />
-      ) : (
-        <Button title="Get started" onPress={() => void finish()} fullWidth />
-      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  carousel: { flexGrow: 0, marginVertical: spacing.xl },
-  slide: { paddingRight: spacing.lg, gap: spacing.md },
-  body: { marginTop: spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap', gap: spacing.md },
+  brand: { flex: 1, minWidth: 0 },
+  carousel: { flex: 1, minHeight: 0, marginVertical: spacing.md },
+  list: { flex: 1 },
+  slideScroll: { flex: 1 },
+  slide: { gap: spacing.md, paddingBottom: spacing.sm },
+  progress: { textAlign: 'center' },
   dots: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
+    alignItems: 'center',
+    marginBottom: spacing.sm,
   },
+  dotHit: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

@@ -1,12 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { APP_CONFIG, assertSupabaseConfigured } from '@/src/constants/config';
-
-const SecureStoreAdapter = {
-  getItem: (key: string) => SecureStore.getItemAsync(key),
-  setItem: (key: string, value: string) => SecureStore.setItemAsync(key, value),
-  removeItem: (key: string) => SecureStore.deleteItemAsync(key),
-};
+import { createChunkedStorage } from '@/src/services/secureSessionStorage';
 
 assertSupabaseConfigured();
 
@@ -15,10 +10,11 @@ export const supabase: SupabaseClient = createClient(
   APP_CONFIG.supabaseAnonKey || 'placeholder',
   {
     auth: {
-      storage: SecureStoreAdapter,
+      storage: createChunkedStorage(SecureStore),
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      flowType: 'pkce',
     },
   },
 );

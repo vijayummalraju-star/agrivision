@@ -1,3 +1,5 @@
+import type { AssessmentStatus } from '@/src/types/ai';
+
 export type ScanStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'deleted';
 
 export type Profile = {
@@ -5,6 +7,7 @@ export type Profile = {
   display_name: string | null;
   avatar_url: string | null;
   locale: string | null;
+  ai_consent_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -14,6 +17,8 @@ export type Plant = {
   user_id: string;
   name: string;
   species: string | null;
+  crop_type: string | null;
+  planting_date: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -27,6 +32,11 @@ export type Scan = {
   mime_type: string | null;
   status: ScanStatus;
   error_message: string | null;
+  crop_type: string | null;
+  user_notes: string | null;
+  plant_name: string | null;
+  assessment_status: AssessmentStatus | null;
+  summary: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -41,10 +51,22 @@ export type ScanResultRow = {
   created_at: string;
 };
 
+export type DiseaseSource = { authority: string; note?: string };
+
+export type DiseaseCategory =
+  | 'fungal'
+  | 'oomycete'
+  | 'bacterial'
+  | 'viral'
+  | 'pest'
+  | 'nutrient'
+  | 'environmental';
+
 export type Disease = {
   id: string;
   common_name: string;
   scientific_name: string | null;
+  category: DiseaseCategory | null;
   crops_affected: string[];
   symptoms: string;
   management_cultural: string | null;
@@ -70,5 +92,30 @@ export type ChatMessage = {
   role: 'user' | 'assistant' | 'system';
   content: string;
   metadata: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export type ReminderRecurrence = 'none' | 'daily' | 'weekly';
+
+export type Reminder = {
+  id: string;
+  user_id: string;
+  plant_id: string | null;
+  title: string;
+  body: string | null;
+  due_at: string;
+  completed: boolean;
+  recurrence: ReminderRecurrence;
+  notification_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Feedback = {
+  id: string;
+  user_id: string;
+  scan_id: string | null;
+  rating: number | null;
+  comment: string | null;
   created_at: string;
 };

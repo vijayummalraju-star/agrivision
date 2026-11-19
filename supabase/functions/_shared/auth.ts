@@ -1,4 +1,4 @@
-import type { SupabaseClient, User } from "npm:@supabase/supabase-js@2";
+import type { SupabaseClient, User } from "npm:@supabase/supabase-js@2.119.0";
 import { getAnonClient } from "./supabase.ts";
 import { AuthError } from "./errors.ts";
 import { isPathOwnedByUser } from "./paths.ts";

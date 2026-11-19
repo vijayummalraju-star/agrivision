@@ -1,5 +1,10 @@
-import { Redirect } from 'expo-router';
+import { CaptureView } from '@/src/components/scan/CaptureView';
+import { Screen } from '@/src/components/ui/Screen';
 
 export default function ScanTab() {
-  return <Redirect href="/scan/capture" />;
+  return (
+    <Screen scroll>
+      <CaptureView />
+    </Screen>
+  );
 }
