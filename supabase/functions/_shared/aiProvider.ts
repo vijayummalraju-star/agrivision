@@ -29,6 +29,27 @@ export interface ChatCompletionInput {
 
 const DEFAULT_TIMEOUT_MS = 45_000;
 
+/**
+ * `gemini-2.5-flash` returns HTTP 404 for API keys that have not used it before.
+ * Flash-Lite is the current vision + JSON replacement (Google AI Studio, Nov 2026).
+ */
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+type GeminiPart = { text?: string; thought?: boolean };
+type GeminiGenerateResponse = {
+  candidates?: { content?: { parts?: GeminiPart[] } }[];
+};
+
+/** Answer text only. Thought parts are reasoning, not the JSON or chat reply. */
+function geminiAnswerText(data: GeminiGenerateResponse): string | undefined {
+  const parts = data.candidates?.[0]?.content?.parts ?? [];
+  const texts = parts
+    .filter((part) => part.thought !== true && typeof part.text === "string")
+    .map((part) => part.text ?? "")
+    .filter((text) => text.trim() !== "");
+  return texts.at(-1);
+}
+
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
   const chunk = 0x8000;
@@ -274,7 +295,7 @@ ${JSON.stringify(buildAnalyzeJsonSchema())}`;
   const url =
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-  const data = await providerFetch("Gemini", url, {
+  const data = await providerFetch(`Gemini/${model}`, url, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
@@ -290,12 +311,11 @@ ${JSON.stringify(buildAnalyzeJsonSchema())}`;
       ],
       generationConfig: {
         responseMimeType: "application/json",
-        temperature: 0.2,
       },
     }),
-  }) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  }) as GeminiGenerateResponse;
 
-  return parseAnalyzeJson(data.candidates?.[0]?.content?.parts?.[0]?.text);
+  return parseAnalyzeJson(geminiAnswerText(data));
 }
 
 export async function analyzePlantImage(
@@ -303,7 +323,7 @@ export async function analyzePlantImage(
 ): Promise<{ result: AnalyzePlantResponse; provider: AiProviderName; model: string }> {
   const provider = getProvider();
   if (provider === "gemini") {
-    const model = Deno.env.get("GEMINI_VISION_MODEL") ?? "gemini-2.5-flash";
+    const model = Deno.env.get("GEMINI_VISION_MODEL") ?? DEFAULT_GEMINI_MODEL;
     return { result: await analyzeWithGemini(input, model), provider, model };
   }
   const model = Deno.env.get("OPENAI_VISION_MODEL") ?? "gpt-4o-mini";
@@ -343,17 +363,17 @@ async function chatWithGemini(input: ChatCompletionInput, model: string): Promis
   const url =
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-  const data = await providerFetch("Gemini", url, {
+  const data = await providerFetch(`Gemini/${model}`, url, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: input.systemInstruction }] },
       contents,
-      generationConfig: { temperature: 0.3, maxOutputTokens: 1500 },
+      generationConfig: { maxOutputTokens: 1500 },
     }),
-  }) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  }) as GeminiGenerateResponse;
 
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  const text = geminiAnswerText(data)?.trim();
   if (!text) throw new AiProviderError("AI_INVALID_RESPONSE", "Empty chat response");
   return text;
 }
@@ -363,7 +383,7 @@ export async function completeChat(
 ): Promise<{ text: string; provider: AiProviderName; model: string }> {
   const provider = getProvider();
   if (provider === "gemini") {
-    const model = Deno.env.get("GEMINI_CHAT_MODEL") ?? "gemini-2.5-flash";
+    const model = Deno.env.get("GEMINI_CHAT_MODEL") ?? DEFAULT_GEMINI_MODEL;
     return { text: await chatWithGemini(input, model), provider, model };
   }
   const model = Deno.env.get("OPENAI_CHAT_MODEL") ?? "gpt-4o-mini";

@@ -131,8 +131,6 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
         );
       }
 
-      await deps.enforceRateLimit(user.id);
-
       let scan: ScanRecord | null;
       if (scanId) {
         scan = await deps.store.findScan(scanId);
@@ -199,6 +197,11 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
           "The file is not a supported photo. Use a JPEG, PNG or WebP image under 10 MB.",
         );
       }
+
+      // Charge only when a model call is about to start. A cached result, a
+      // scan already in progress, a missing plant, or a rejected file must
+      // not use up the hourly allowance.
+      await deps.enforceRateLimit(user.id);
 
       if (scan) {
         await deps.store.markProcessing(scan.id);

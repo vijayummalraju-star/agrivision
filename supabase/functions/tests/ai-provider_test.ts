@@ -204,7 +204,37 @@ Deno.test("Gemini sends the key in a header, never in the URL", async () => {
       assertEquals(out.provider, "gemini");
       assertEquals(out.result.assessmentStatus, "healthy");
       assert(!calls[0].url.includes(FAKE_KEY));
+      assert(calls[0].url.includes("/models/gemini-3.5-flash-lite:generateContent"));
+      const body = JSON.parse(String(calls[0].init.body));
+      assertEquals(body.generationConfig.temperature, undefined);
       assertEquals(new Headers(calls[0].init.headers).get("x-goog-api-key"), FAKE_KEY);
+    },
+  );
+});
+
+Deno.test("Gemini skips a thought part and parses the JSON answer", async () => {
+  const fixture = read("healthy.json");
+  await withEnv(
+    { AI_PROVIDER: "gemini", GEMINI_API_KEY: FAKE_KEY },
+    () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            candidates: [{
+              content: {
+                parts: [
+                  { text: "internal reasoning", thought: true },
+                  { text: fixture },
+                ],
+              },
+            }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      ),
+    async () => {
+      const out = await analyzePlantImage(IMAGE);
+      assertEquals(out.result.assessmentStatus, "healthy");
     },
   );
 });

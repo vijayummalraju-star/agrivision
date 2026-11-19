@@ -72,9 +72,12 @@ function appSchemeRedirect(path: string): string {
  *
  * `createdUrl` is `Linking.createURL(path)`. A development or store build
  * already returns `agrivision://...`. Expo Go returns `exp://<host>:8081/--/...`.
- * That form is kept only when the host is reachable from the device. Loopback
- * hosts (`127.0.0.1`, `localhost`) are not on the Supabase allow list for this
- * app and cannot be opened on a phone, so those emails use `agrivision://`.
+ * Web and universal links return `http(s)://...`.
+ *
+ * Loopback hosts (`127.0.0.1`, `localhost`, `::1`, `0.0.0.0`) are not on the
+ * Supabase allow list for this app and cannot be opened on a phone, so those
+ * emails use `agrivision://`. Any other `exp:`, `exps:`, `http:` or `https:`
+ * URL is kept, including a deployed web origin.
  */
 export function emailRedirectUrl(path: string, createdUrl: string): string {
   let parsed: URL;
@@ -85,12 +88,18 @@ export function emailRedirectUrl(path: string, createdUrl: string): string {
   }
 
   const protocol = parsed.protocol.replace(/:$/, '').toLowerCase();
-  if (protocol === 'exp' || protocol === 'exps') {
+  if (protocol === APP_SCHEME) return createdUrl;
+
+  if (
+    protocol === 'exp' ||
+    protocol === 'exps' ||
+    protocol === 'http' ||
+    protocol === 'https'
+  ) {
     if (parsed.hostname && !isLoopbackHost(parsed.hostname)) return createdUrl;
     return appSchemeRedirect(path);
   }
 
-  if (protocol === APP_SCHEME) return createdUrl;
   return appSchemeRedirect(path);
 }
 

@@ -102,6 +102,14 @@ describe('emailRedirectUrl', () => {
     expect(emailRedirectUrl('/reset-password', emulatorHost)).toBe(emulatorHost);
   });
 
+  it('keeps a public http(s) URL and still replaces loopback web origins', () => {
+    const deployed = 'https://agrivision.example/login';
+    expect(emailRedirectUrl('/login', deployed)).toBe(deployed);
+    const lanWeb = 'http://192.168.1.20:8081/reset-password';
+    expect(emailRedirectUrl('/reset-password', lanWeb)).toBe(lanWeb);
+    expect(emailRedirectUrl('/login', 'http://[::1]:8081/login')).toBe('agrivision://login');
+  });
+
   it('keeps an agrivision URL from a development or store build', () => {
     expect(emailRedirectUrl('/login', 'agrivision://login')).toBe('agrivision://login');
     expect(emailRedirectUrl('/reset-password', 'agrivision://reset-password')).toBe(

@@ -103,6 +103,7 @@ Deno.serve(async (req) => {
     // does not leave an empty chat. Messages are server-written; ownership of
     // an existing conversation was checked above under RLS.
     const admin = getServiceClient();
+    let createdConversation = false;
     if (!conversationId) {
       const title = message.slice(0, 60) || "Agricultural chat";
       const { data: conv, error: convErr } = await client
@@ -112,6 +113,7 @@ Deno.serve(async (req) => {
         .single();
       if (convErr) throw convErr;
       conversationId = conv.id as string;
+      createdConversation = true;
     }
 
     const now = Date.now();
@@ -130,7 +132,19 @@ Deno.serve(async (req) => {
         created_at: new Date(now + 1).toISOString(),
       },
     ]);
-    if (insertErr) throw insertErr;
+    if (insertErr) {
+      if (createdConversation) {
+        const { error: rollbackErr } = await admin
+          .from("conversations")
+          .delete()
+          .eq("id", conversationId)
+          .eq("user_id", user.id);
+        if (rollbackErr) {
+          console.error("agricultural-assistant rollback", describeError(rollbackErr));
+        }
+      }
+      throw insertErr;
+    }
 
     await client
       .from("conversations")
