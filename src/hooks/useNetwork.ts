@@ -1,28 +1,11 @@
-import { useEffect, useState } from 'react';
-import * as Network from 'expo-network';
+import { useNetworkState } from 'expo-network';
 
+/**
+ * Connection state from the system, updated as it changes. Until the first
+ * reading arrives the app assumes it is online.
+ */
 export function useNetwork() {
-  const [isConnected, setIsConnected] = useState(true);
-  const [type, setType] = useState<Network.NetworkStateType | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    const check = async () => {
-      const state = await Network.getNetworkStateAsync();
-      if (!active) return;
-      setIsConnected(state.isConnected ?? true);
-      setType(state.type ?? null);
-    };
-
-    void check();
-    const id = setInterval(() => void check(), 8000);
-
-    return () => {
-      active = false;
-      clearInterval(id);
-    };
-  }, []);
-
-  return { isConnected, type };
+  const state = useNetworkState();
+  const isConnected = state.isConnected !== false && state.isInternetReachable !== false;
+  return { isConnected, type: state.type ?? null };
 }

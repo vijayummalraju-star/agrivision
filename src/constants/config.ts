@@ -1,14 +1,34 @@
 export const APP_CONFIG = {
   name: 'AgriVision AI',
   tagline: 'Scan. Detect. Protect.',
+  version: '1.0.0',
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
   supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
+  appEnv: process.env.EXPO_PUBLIC_APP_ENV ?? 'development',
   demoMode: process.env.EXPO_PUBLIC_DEMO_MODE === 'true',
   storageBucket: 'plant-images',
-  maxImageBytes: 12 * 1024 * 1024,
-  maxImageDimension: 2048,
-  compressedQuality: 0.82,
-  allowedMimeTypes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'] as const,
+  /** Largest photo accepted from the camera or gallery before compression. */
+  maxImageBytes: 20 * 1024 * 1024,
+  /** Largest file the server accepts after compression. */
+  maxUploadBytes: 10 * 1024 * 1024,
+  /** Longest side, in pixels, of the photo that is uploaded. */
+  maxImageDimension: 1600,
+  /** Photos smaller than this on the shortest side are too small to assess. */
+  minImageDimension: 320,
+  compressedQuality: 0.8,
+  /** Types the picker may return. Everything is re-encoded to JPEG before upload. */
+  allowedMimeTypes: [
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+    'image/heic',
+    'image/heif',
+  ] as const,
+  /** Private images are shown through links that expire after this many seconds. */
+  signedUrlSeconds: 300,
+  scanTimeoutMs: 90_000,
+  historyPageSize: 15,
   offlineQueueKey: '@agrivision/offline_queue',
   onboardingKey: '@agrivision/onboarding_done',
 } as const;

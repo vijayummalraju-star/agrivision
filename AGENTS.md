@@ -37,6 +37,9 @@ npm start
 npm run typecheck
 npm run lint
 npm test
+npm run test:db
+npm run typecheck:edge
+npm run test:edge
 npx expo-doctor
 ```
 
@@ -49,6 +52,15 @@ npx expo-doctor
 ## Security
 
 RLS ownership, JWT on Edge Functions, private `plant-images`, rate limits, prompt-injection hardening, account deletion path.
+
+- **PKCE-only deep links:** Supabase Auth uses `flowType: 'pkce'` (`src/services/supabase.ts`). Deep links (`src/utils/authLinks.ts`, `createSessionFromLink`) accept only a PKCE `code` (plus optional `sb_flow_id`) via `exchangeCodeForSession` and ignore URL `access_token` / `token_hash` parameters to block session fixation. Cross-device links map `AuthPKCECodeVerifierMissingError` to `errors.linkWrongDevice`.
+- **Edge Functions:** Run with `verify_jwt = false` (`supabase/config.toml`) and verify the user themselves: every handler must call `requireUser()` from `_shared/auth.ts` first. Pin `npm:@supabase/supabase-js@2.119.0` (no floating versions) and log unexpected errors only via `describeError(err)` (`_shared/errors.ts`).
+- **Database least privilege:** `anon` has zero grants on `public` tables/views/sequences (including default privileges for future tables). Clients never write `scans`, `scan_results`, `chat_messages`, `usage_limits`, or `diseases`; on `profiles`, `authenticated` has no `INSERT`/`DELETE` and column-level `UPDATE (display_name, locale, ai_consent_at)` only. Every `public` function sets `search_path = ''`, and `SECURITY DEFINER` helpers revoke `EXECUTE` from `PUBLIC`, `anon`, and `authenticated` (`service_role` / auth trigger only). Enforced by catalog checks in `tests/db/security.hardening.test.ts`.
+- **Client & Android hardening:** User-facing errors come from `errorMessageKey` (`src/utils/errors.ts`); never show raw server text. Do not log images, tokens or chat content. `app.json` sets Android `allowBackup: false`, blocks `android.permission.RECORD_AUDIO` (`blockedPermissions` + `expo-camera` `recordAudioAndroid: false`), and uses the Android system photo picker without `READ_MEDIA_IMAGES`.
+
+## i18n
+
+All user-facing text comes from `src/i18n/locales/{en,te,hi}.json`. The three files must have identical keys and placeholders (`tests/i18n.locales.test.ts`). No plural keys and no `count` placeholder. Schema messages are i18n keys (`validation.*`).
 
 ## When blocked
 

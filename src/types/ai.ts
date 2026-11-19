@@ -2,6 +2,8 @@ export type AssessmentStatus = 'healthy' | 'possible_issue' | 'uncertain' | 'not
 
 export type SeverityHint = 'low' | 'medium' | 'high' | 'unknown';
 
+export type ImageQuality = 'good' | 'fair' | 'poor' | 'unknown';
+
 export type PlantIssue = {
   name: string;
   description: string;
@@ -18,6 +20,10 @@ export type AnalyzePlantResponse = {
   careSuggestions: string[];
   disclaimer: string;
   sourcesSuggested: string[];
+  imageQuality?: ImageQuality;
+  visibleSymptoms?: string[];
+  uncertaintyNote?: string;
+  consultExpert?: boolean;
 };
 
 export type AnalyzePlantInvokeResult = {

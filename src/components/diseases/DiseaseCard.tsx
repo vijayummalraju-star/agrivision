@@ -1,29 +1,31 @@
-import { StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Card } from '@/src/components/ui/Card';
 import { Text } from '@/src/components/ui/Text';
-import { spacing } from '@/src/theme';
+import { isCropKey } from '@/src/constants/crops';
 import type { Disease } from '@/src/types/database';
 
 type Props = { disease: Disease; onPress?: () => void };
 
 export function DiseaseCard({ disease, onPress }: Props) {
+  const { t } = useTranslation();
+  const crops = disease.crops_affected
+    .map((crop) => (isCropKey(crop) ? t(`crops.${crop}`) : crop))
+    .join(', ');
+  const meta = [disease.category ? t(`diseaseCategories.${disease.category}`) : null, crops]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
-    <Card onPress={onPress}>
-      <View style={styles.row}>
-        <Text variant="subtitle">{disease.common_name}</Text>
-        {disease.scientific_name ? (
-          <Text secondary variant="caption">
-            {disease.scientific_name}
-          </Text>
-        ) : null}
-        <Text secondary variant="bodySmall" numberOfLines={2}>
-          {disease.symptoms}
+    <Card onPress={onPress} accessibilityLabel={disease.common_name}>
+      <Text variant="subtitle">{disease.common_name}</Text>
+      {meta ? (
+        <Text secondary variant="caption">
+          {meta}
         </Text>
-      </View>
+      ) : null}
+      <Text secondary variant="bodySmall" numberOfLines={2}>
+        {disease.symptoms}
+      </Text>
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { gap: spacing.xs },
-});

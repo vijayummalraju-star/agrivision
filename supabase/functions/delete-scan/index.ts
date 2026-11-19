@@ -4,12 +4,14 @@ import { getServiceClient } from "../_shared/supabase.ts";
 import { enforceRateLimit } from "../_shared/rateLimit.ts";
 import { deleteScanRequestSchema } from "../_shared/schemas.ts";
 import {
+  describeError,
   errorResponse,
   internalErrorResponse,
   knownErrorResponse,
   methodNotAllowed,
   readJsonBody,
 } from "../_shared/errors.ts";
+import { scanImageDeletion } from "../_shared/paths.ts";
 import { removeObjects } from "../_shared/storageCleanup.ts";
 
 Deno.serve(async (req) => {
@@ -43,11 +45,14 @@ Deno.serve(async (req) => {
       return errorResponse("SCAN_NOT_FOUND", 404, "Scan not found or not owned by user");
     }
 
-    if (scan.storage_path && !scan.storage_path.startsWith("redacted/")) {
+    const image = scanImageDeletion(scan.storage_path, user.id);
+    if (image.action === "refuse") {
+      console.error("delete-scan refused an image path outside the caller's folder");
+    } else if (image.action === "delete") {
       try {
-        await removeObjects(admin, [scan.storage_path]);
+        await removeObjects(admin, [image.path]);
       } catch (err) {
-        console.error("delete-scan storage", (err as Error).message);
+        console.error("delete-scan storage", describeError(err));
         return errorResponse("STORAGE_DELETE_FAILED", 500, "Could not delete the scan image");
       }
     }
@@ -65,7 +70,7 @@ Deno.serve(async (req) => {
   } catch (err) {
     const known = knownErrorResponse(err);
     if (known) return known;
-    console.error("delete-scan error", err);
+    console.error("delete-scan error", describeError(err));
     return internalErrorResponse();
   }
 });

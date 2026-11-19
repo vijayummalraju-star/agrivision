@@ -1,50 +1,51 @@
+import { useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { useForm, Controller } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Screen } from '@/src/components/ui/Screen';
-import { TextInput } from '@/src/components/ui/TextInput';
+import { PlantForm, type PlantFormHandle } from '@/src/components/plants/PlantForm';
 import { Button } from '@/src/components/ui/Button';
-import { plantSchema, type PlantInput } from '@/src/schemas/plant';
+import { OfflineBanner } from '@/src/components/ui/OfflineBanner';
+import { Screen } from '@/src/components/ui/Screen';
 import { useCreatePlant } from '@/src/hooks/usePlants';
-import { spacing } from '@/src/theme';
+import type { PlantInput } from '@/src/schemas/plant';
+import { errorMessageKey } from '@/src/utils/errors';
 
 export default function NewPlantScreen() {
   const { t } = useTranslation();
   const create = useCreatePlant();
-  const { control, handleSubmit, formState: { errors, isSubmitting } } = useForm<PlantInput>({
-    resolver: zodResolver(plantSchema),
-    defaultValues: { name: '', species: '', notes: '' },
-  });
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [formBusy, setFormBusy] = useState(false);
+  const formRef = useRef<PlantFormHandle>(null);
 
   const onSubmit = async (values: PlantInput) => {
+    setErrorKey(null);
     try {
       const plant = await create.mutateAsync(values);
       router.replace(`/plants/${plant.id}`);
-    } catch (e) {
-      Alert.alert('Could not save', e instanceof Error ? e.message : 'Try again');
+    } catch (error) {
+      setErrorKey(errorMessageKey(error, 'errors.saveFailed'));
     }
   };
 
   return (
-    <Screen scroll>
-      <View style={styles.form}>
-        <Controller control={control} name="name" render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput label="Plant name" onBlur={onBlur} onChangeText={onChange} value={value} error={errors.name?.message} />
-        )} />
-        <Controller control={control} name="species" render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput label="Species / variety" onBlur={onBlur} onChangeText={onChange} value={value ?? ''} />
-        )} />
-        <Controller control={control} name="notes" render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput label="Notes" multiline onBlur={onBlur} onChangeText={onChange} value={value ?? ''} />
-        )} />
-        <Button title={t('common.save')} onPress={() => void handleSubmit(onSubmit)()} loading={isSubmitting} fullWidth />
-      </View>
+    <Screen
+      scroll
+      footer={
+        <Button
+          title={t('common.save')}
+          onPress={() => formRef.current?.submit()}
+          loading={formBusy}
+          fullWidth
+        />
+      }
+    >
+      <OfflineBanner />
+      <PlantForm
+        ref={formRef}
+        showSubmit={false}
+        onBusyChange={setFormBusy}
+        onSubmit={onSubmit}
+        submitError={errorKey ? t(errorKey) : null}
+      />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  form: { gap: spacing.lg },
-});

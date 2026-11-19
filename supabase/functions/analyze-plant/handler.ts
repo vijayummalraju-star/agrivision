@@ -3,20 +3,24 @@ import {
   AiProviderError,
   aiErrorResponse,
   AuthError,
+  describeError,
   errorResponse,
   internalErrorResponse,
   knownErrorResponse,
   methodNotAllowed,
   readJsonBody,
 } from "../_shared/errors.ts";
+import { MAX_IMAGE_BYTES, sniffImageMime } from "../_shared/image.ts";
 import { isPathOwnedByUser } from "../_shared/paths.ts";
 import {
   detectPromptInjection,
+  languageDirective,
   PLANT_ANALYSIS_SYSTEM_INSTRUCTION,
   sanitizeUserText,
 } from "../_shared/promptInjection.ts";
 import {
   analyzePlantRequestSchema,
+  analyzePlantResponseSchema,
   type AnalyzePlantResponse,
 } from "../_shared/schemas.ts";
 
@@ -30,6 +34,21 @@ export interface ScanRecord {
   updatedAt: string;
 }
 
+export interface ScanSummary {
+  plantName: string | null;
+  assessmentStatus: AnalyzePlantResponse["assessmentStatus"];
+  summary: string;
+}
+
+export function summarize(result: AnalyzePlantResponse): ScanSummary {
+  const text = result.issues[0]?.name ?? result.educationalNotes;
+  return {
+    plantName: result.plantName,
+    assessmentStatus: result.assessmentStatus,
+    summary: text.slice(0, 200),
+  };
+}
+
 export interface StoredResult {
   analysis: AnalyzePlantResponse;
   provider: string | null;
@@ -41,16 +60,20 @@ export interface ScanStore {
   downloadImage(path: string): Promise<{ bytes: Uint8Array; type: string } | null>;
   findScan(id: string): Promise<ScanRecord | null>;
   findActiveScanByPath(userId: string, path: string): Promise<ScanRecord | null>;
+  plantBelongsToUser(plantId: string, userId: string): Promise<boolean>;
   /** Returns null when an active scan already exists for (user, path). */
   createScan(input: {
     userId: string;
     plantId: string | null;
     storagePath: string;
     mimeType: string;
+    cropType?: string | null;
+    userNotes?: string | null;
   }): Promise<ScanRecord | null>;
   markProcessing(id: string): Promise<void>;
   markFailed(id: string, errorCode: string): Promise<void>;
-  markCompleted(id: string): Promise<void>;
+  /** `summary` is a short copy of the result used to list and search history. */
+  markCompleted(id: string, summary?: ScanSummary): Promise<void>;
   getResult(scanId: string): Promise<StoredResult | null>;
   saveResult(scanId: string, result: StoredResult): Promise<void>;
 }
@@ -63,6 +86,7 @@ export interface AnalyzeDeps {
     imageBytes: Uint8Array;
     mimeType: string;
     userNotes?: string;
+    cropType?: string;
     systemInstruction: string;
   }): Promise<{ result: AnalyzePlantResponse; provider: string; model: string }>;
   now?: () => number;
@@ -91,14 +115,15 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
           details: parsed.error.flatten(),
         });
       }
-      const { storagePath, scanId, plantId, mimeType, userNotes } = parsed.data;
+      const { storagePath, scanId, plantId, userNotes, locale } = parsed.data;
 
       if (!isPathOwnedByUser(storagePath, user.id)) {
         throw new AuthError("Storage path does not belong to user", 403);
       }
 
       const notes = userNotes ? sanitizeUserText(userNotes, 500) : "";
-      if (notes && detectPromptInjection(notes)) {
+      const cropType = parsed.data.cropType ? sanitizeUserText(parsed.data.cropType, 60) : "";
+      if (detectPromptInjection(`${notes}\n${cropType}`)) {
         return errorResponse(
           "PROMPT_REJECTED",
           400,
@@ -128,12 +153,20 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
       if (scan?.status === "completed") {
         const cached = await deps.store.getResult(scan.id);
         if (cached) {
-          return jsonResponse({
-            scanId: scan.id,
-            analysis: cached.analysis,
-            model: { provider: cached.provider, name: cached.model },
-            cached: true,
-          });
+          const validated = analyzePlantResponseSchema.safeParse(cached.analysis);
+          if (validated.success) {
+            return jsonResponse({
+              scanId: scan.id,
+              analysis: validated.data,
+              model: { provider: cached.provider, name: cached.model },
+              cached: true,
+            });
+          }
+          // Paths only: issue messages can echo the rejected value.
+          console.error(
+            "analyze-plant cached result rejected",
+            validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 8),
+          );
         }
       }
 
@@ -149,11 +182,23 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
         );
       }
 
+      if (plantId && !scan && !(await deps.store.plantBelongsToUser(plantId, user.id))) {
+        return errorResponse("PLANT_NOT_FOUND", 404, "Plant not found");
+      }
+
       const image = await deps.store.downloadImage(storagePath);
       if (!image) {
         return errorResponse("IMAGE_NOT_FOUND", 404, "Image not found");
       }
-      const resolvedMime = mimeType ?? (image.type || "image/jpeg");
+      // The declared type (`mimeType`, storage metadata) is not trusted.
+      const resolvedMime = sniffImageMime(image.bytes);
+      if (!resolvedMime || image.bytes.length > MAX_IMAGE_BYTES) {
+        return errorResponse(
+          "INVALID_IMAGE",
+          400,
+          "The file is not a supported photo. Use a JPEG, PNG or WebP image under 10 MB.",
+        );
+      }
 
       if (scan) {
         await deps.store.markProcessing(scan.id);
@@ -163,6 +208,8 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
           plantId: plantId ?? null,
           storagePath,
           mimeType: resolvedMime,
+          cropType: cropType || null,
+          userNotes: notes || null,
         });
         if (!scan) {
           return errorResponse(
@@ -180,13 +227,14 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
           imageBytes: image.bytes,
           mimeType: resolvedMime,
           userNotes: notes || undefined,
-          systemInstruction: PLANT_ANALYSIS_SYSTEM_INSTRUCTION,
+          cropType: cropType || undefined,
+          systemInstruction: PLANT_ANALYSIS_SYSTEM_INSTRUCTION + languageDirective(locale, true),
         });
       } catch (err) {
         const code = err instanceof AiProviderError ? err.code : "INTERNAL_ERROR";
         await deps.store.markFailed(scan.id, code);
         if (err instanceof AiProviderError) {
-          console.error("analyze-plant AI error", err.code, err.message);
+          console.error("analyze-plant AI error", describeError(err));
           return aiErrorResponse(err);
         }
         throw err;
@@ -198,9 +246,9 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
           provider: analysis.provider,
           model: analysis.model,
         });
-        await deps.store.markCompleted(scan.id);
+        await deps.store.markCompleted(scan.id, summarize(analysis.result));
       } catch (err) {
-        console.error("analyze-plant save error", err);
+        console.error("analyze-plant save error", describeError(err));
         await deps.store.markFailed(scan.id, "RESULT_SAVE_FAILED");
         return internalErrorResponse();
       }
@@ -214,7 +262,7 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
     } catch (err) {
       const known = knownErrorResponse(err);
       if (known) return known;
-      console.error("analyze-plant error", err);
+      console.error("analyze-plant error", describeError(err));
       return internalErrorResponse();
     }
   };

@@ -1,31 +1,30 @@
 import { useEffect, useState } from 'react';
 import { Redirect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { entryHref } from '@/src/components/navigation/authRedirect';
 import { Loading } from '@/src/components/ui/Loading';
+import { Screen } from '@/src/components/ui/Screen';
 import { APP_CONFIG } from '@/src/constants/config';
-import { useAuth } from '@/src/hooks/useAuth';
+import { useAuthStore } from '@/src/store/authStore';
 
+/** Entry point: onboarding on first launch, then sign-in or the main tabs. */
 export default function Index() {
-  const { isAuthenticated, initialized } = useAuth();
+  const signedIn = useAuthStore((s) => Boolean(s.session));
+  const passwordRecovery = useAuthStore((s) => s.passwordRecovery);
   const [onboardingDone, setOnboardingDone] = useState<boolean | null>(null);
 
   useEffect(() => {
-    void AsyncStorage.getItem(APP_CONFIG.onboardingKey).then((v) => {
-      setOnboardingDone(v === '1');
-    });
+    AsyncStorage.getItem(APP_CONFIG.onboardingKey)
+      .then((value) => setOnboardingDone(value === '1'))
+      .catch(() => setOnboardingDone(false));
   }, []);
 
-  if (!initialized || onboardingDone === null) {
-    return <Loading />;
+  if (onboardingDone === null) {
+    return (
+      <Screen padded={false}>
+        <Loading />
+      </Screen>
+    );
   }
-
-  if (!onboardingDone) {
-    return <Redirect href="/onboarding" />;
-  }
-
-  if (!isAuthenticated) {
-    return <Redirect href="/(auth)/login" />;
-  }
-
-  return <Redirect href="/(tabs)" />;
+  return <Redirect href={entryHref({ signedIn, passwordRecovery, onboardingDone })} />;
 }

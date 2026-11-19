@@ -1,5 +1,6 @@
 import { getServiceClient } from "./supabase.ts";
-import { RateLimitError } from "./errors.ts";
+import { describeError, RateLimitError } from "./errors.ts";
+import { usageAllowsRequest } from "./usageDecision.ts";
 
 export { RateLimitError };
 
@@ -37,12 +38,16 @@ export async function enforceRateLimit(
   });
 
   if (error) {
-    console.error("rate limit rpc error", error.code ?? error.message);
+    console.error("rate limit rpc error", describeError(error));
     throw new Error("Rate limit check failed");
   }
 
-  const row = Array.isArray(data) ? data[0] : data;
-  if (row && row.allowed === false) {
+  const allowed = usageAllowsRequest(data);
+  if (allowed === null) {
+    console.error("rate limit rpc returned an unusable result");
+    throw new Error("Rate limit check failed");
+  }
+  if (!allowed) {
     throw new RateLimitError(
       `Rate limit exceeded for ${action}. Try again later.`,
       windowMinutes * 60,

@@ -1,26 +1,15 @@
-import { Link, Stack } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-import { Text } from '@/src/components/ui/Text';
+import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/src/components/ui/Button';
+import { EmptyState } from '@/src/components/ui/EmptyState';
 import { Screen } from '@/src/components/ui/Screen';
-import { spacing } from '@/src/theme';
 
 export default function NotFoundScreen() {
+  const { t } = useTranslation();
   return (
-    <>
-      <Stack.Screen options={{ title: 'Not found' }} />
-      <Screen>
-        <View style={styles.wrap}>
-          <Text variant="title">Page not found</Text>
-          <Link href="/">
-            <Text style={styles.link}>Go home</Text>
-          </Link>
-        </View>
-      </Screen>
-    </>
+    <Screen>
+      <EmptyState title={t('notFound.title')} description={t('notFound.body')} icon="help-circle-outline" />
+      <Button title={t('notFound.home')} onPress={() => router.replace('/')} fullWidth />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: { gap: spacing.md },
-  link: { color: '#2E7D32', fontWeight: '600' },
-});

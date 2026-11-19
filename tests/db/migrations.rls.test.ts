@@ -6,19 +6,31 @@
  *
  * Run with: npm run test:db
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import { PGlite, type Transaction } from '@electric-sql/pglite';
-import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import type { PGlite } from '@electric-sql/pglite';
 import type {
   ChatMessage,
   Conversation,
   Disease,
+  Feedback,
   Plant,
   Profile,
+  Reminder,
   Scan,
   ScanResultRow,
 } from '@/src/types/database';
+import {
+  as,
+  asA,
+  asAnon,
+  asB,
+  asService,
+  count,
+  createDatabase,
+  DENIED,
+  expectNoEffect,
+  USER_A,
+  USER_B,
+} from './harness';
 
 /** `satisfies` makes tsc fail if these drift from src/types/database.ts. */
 const keys = <T>() => <K extends Record<keyof T, true>>(k: K & Record<Exclude<keyof K, keyof T>, never>) =>
@@ -26,21 +38,25 @@ const keys = <T>() => <K extends Record<keyof T, true>>(k: K & Record<Exclude<ke
 
 const TYPED_COLUMNS: Record<string, string[]> = {
   profiles: keys<Profile>()({
-    id: true, display_name: true, avatar_url: true, locale: true, created_at: true, updated_at: true,
+    id: true, display_name: true, avatar_url: true, locale: true, ai_consent_at: true,
+    created_at: true, updated_at: true,
   }),
   plants: keys<Plant>()({
-    id: true, user_id: true, name: true, species: true, notes: true, created_at: true, updated_at: true,
+    id: true, user_id: true, name: true, species: true, crop_type: true, planting_date: true,
+    notes: true, created_at: true, updated_at: true,
   }),
   scans: keys<Scan>()({
     id: true, user_id: true, plant_id: true, storage_path: true, mime_type: true, status: true,
-    error_message: true, created_at: true, updated_at: true,
+    error_message: true, crop_type: true, user_notes: true, plant_name: true,
+    assessment_status: true, summary: true, created_at: true, updated_at: true,
   }),
   scan_results: keys<ScanResultRow>()({
     id: true, scan_id: true, schema_version: true, payload: true, model_provider: true,
     model_name: true, created_at: true,
   }),
   diseases: keys<Disease>()({
-    id: true, common_name: true, scientific_name: true, crops_affected: true, symptoms: true,
+    id: true, common_name: true, scientific_name: true, category: true, crops_affected: true,
+    symptoms: true,
     management_cultural: true, management_chemical: true, prevention: true, sources: true,
     verified: true, created_at: true, updated_at: true,
   }),
@@ -50,77 +66,14 @@ const TYPED_COLUMNS: Record<string, string[]> = {
   chat_messages: keys<ChatMessage>()({
     id: true, conversation_id: true, role: true, content: true, metadata: true, created_at: true,
   }),
+  reminders: keys<Reminder>()({
+    id: true, user_id: true, plant_id: true, title: true, body: true, due_at: true, completed: true,
+    recurrence: true, notification_id: true, created_at: true, updated_at: true,
+  }),
+  feedback: keys<Feedback>()({
+    id: true, user_id: true, scan_id: true, rating: true, comment: true, created_at: true,
+  }),
 };
-
-const ROOT = path.resolve(__dirname, '../..');
-const MIGRATIONS_DIR = path.join(ROOT, 'supabase/migrations');
-
-const USER_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const USER_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-
-type Who = { role: 'anon' } | { role: 'service_role' } | { role: 'authenticated'; userId: string };
-
-const asA: Who = { role: 'authenticated', userId: USER_A };
-const asAnon: Who = { role: 'anon' };
-const asService: Who = { role: 'service_role' };
-
-function readSql(file: string): string {
-  return fs.readFileSync(file, 'utf8');
-}
-
-async function createDatabase(): Promise<PGlite> {
-  const db = await PGlite.create({ extensions: { pgcrypto } });
-  await db.exec(readSql(path.join(__dirname, 'supabase-shim.sql')));
-  const migrations = fs
-    .readdirSync(MIGRATIONS_DIR)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
-  for (const file of migrations) {
-    try {
-      await db.exec(readSql(path.join(MIGRATIONS_DIR, file)));
-    } catch (err) {
-      throw new Error(`Migration ${file} failed: ${(err as Error).message}`);
-    }
-  }
-  await db.exec(readSql(path.join(ROOT, 'supabase/seed.sql')));
-  return db;
-}
-
-async function as<T = Record<string, unknown>>(
-  db: PGlite,
-  who: Who,
-  sql: string,
-  params: unknown[] = [],
-): Promise<{ rows: T[]; affectedRows: number }> {
-  return db.transaction(async (tx: Transaction) => {
-    const claims =
-      who.role === 'authenticated' ? { sub: who.userId, role: who.role } : { role: who.role };
-    await tx.query(`SELECT set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)]);
-    await tx.exec(`SET LOCAL ROLE ${who.role}`);
-    const res = await tx.query<T>(sql, params);
-    return { rows: res.rows, affectedRows: res.affectedRows ?? 0 };
-  });
-}
-
-const DENIED = /row-level security|permission denied/;
-
-/** A write is blocked if it either errors with a privilege/RLS error or touches no rows. */
-async function expectNoEffect(write: Promise<{ affectedRows: number }>): Promise<void> {
-  const outcome = await write.then(
-    (res) => res.affectedRows,
-    (err: Error) => err,
-  );
-  if (outcome instanceof Error) {
-    expect(outcome.message).toMatch(DENIED);
-  } else {
-    expect(outcome).toBe(0);
-  }
-}
-
-async function count(db: PGlite, sql: string, params: unknown[] = []): Promise<number> {
-  const res = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM (${sql}) q`, params);
-  return res.rows[0].n;
-}
 
 interface Fixture {
   plantB: string;
@@ -253,6 +206,9 @@ describe('Supabase migrations + seed (PGlite)', () => {
       const total = await count(db, `SELECT 1 FROM public.${table}`);
       expect(total).toBeGreaterThan(0);
 
+      const { rows: rowsB } = await as(db, asB, `SELECT * FROM public.${table}`);
+      expect(rowsB.length).toBeGreaterThan(0);
+
       const { rows } = await as(db, asA, `SELECT * FROM public.${table}`);
       const leaked = JSON.stringify(rows).includes(USER_B) || JSON.stringify(rows).includes('"B');
       expect(leaked).toBe(false);
@@ -261,9 +217,10 @@ describe('Supabase migrations + seed (PGlite)', () => {
       }
     });
 
-    it.each(tables)('anon sees no %s rows', async (table) => {
-      const { rows } = await as(db, asAnon, `SELECT * FROM public.${table}`);
-      expect(rows).toEqual([]);
+    it.each(tables)('anon cannot read %s', async (table) => {
+      await expect(as(db, asAnon, `SELECT * FROM public.${table}`)).rejects.toThrow(
+        /permission denied/,
+      );
     });
   });
 
@@ -402,6 +359,101 @@ describe('Supabase migrations + seed (PGlite)', () => {
           [USER_A],
         ),
       ).rejects.toThrow(DENIED);
+    });
+  });
+
+  describe('feedback can only be attached to the user own scan', () => {
+    const insert = `INSERT INTO public.feedback (user_id, scan_id, rating) VALUES ($1, $2, 5)`;
+
+    it('rejects feedback that points at another user scan', async () => {
+      await expect(as(db, asA, insert, [USER_A, fx.scanB])).rejects.toThrow(DENIED);
+      expect(
+        await count(db, 'SELECT 1 FROM public.feedback WHERE user_id = $1 AND scan_id = $2', [
+          USER_A,
+          fx.scanB,
+        ]),
+      ).toBe(0);
+    });
+
+    it('accepts feedback on the user own scan and general feedback', async () => {
+      expect((await as(db, asA, insert, [USER_A, fx.scanA])).affectedRows).toBe(1);
+      expect((await as(db, asA, insert, [USER_A, null])).affectedRows).toBe(1);
+    });
+
+    it('cannot be re-pointed at another user scan later', async () => {
+      await expectNoEffect(
+        as(db, asA, 'UPDATE public.feedback SET scan_id = $1 WHERE user_id = $2', [fx.scanB, USER_A]),
+      );
+      expect(
+        await count(db, 'SELECT 1 FROM public.feedback WHERE user_id = $1 AND scan_id = $2', [
+          USER_A,
+          fx.scanB,
+        ]),
+      ).toBe(0);
+    });
+  });
+
+  describe('chat messages are written by the server only', () => {
+    let conversationA: string;
+
+    beforeAll(async () => {
+      const { rows } = await as<{ id: string }>(
+        db,
+        asA,
+        `INSERT INTO public.conversations (user_id, title) VALUES ($1, 'A chat') RETURNING id`,
+        [USER_A],
+      );
+      conversationA = rows[0].id;
+      await as(
+        db,
+        asService,
+        `INSERT INTO public.chat_messages (conversation_id, role, content) VALUES
+           ($1, 'user', 'A question'), ($1, 'assistant', 'A answer')`,
+        [conversationA],
+      );
+    });
+
+    it('user can read messages in their own conversation', async () => {
+      const { rows } = await as<{ content: string }>(
+        db,
+        asA,
+        'SELECT content FROM public.chat_messages WHERE conversation_id = $1 ORDER BY content',
+        [conversationA],
+      );
+      expect(rows.map((r) => r.content)).toEqual(['A answer', 'A question']);
+    });
+
+    it('user cannot insert a message into their own conversation', async () => {
+      await expect(
+        as(
+          db,
+          asA,
+          `INSERT INTO public.chat_messages (conversation_id, role, content) VALUES ($1, 'assistant', 'forged')`,
+          [conversationA],
+        ),
+      ).rejects.toThrow(/permission denied/);
+    });
+
+    it('user cannot update or delete messages in their own conversation', async () => {
+      await expect(
+        as(db, asA, `UPDATE public.chat_messages SET content = 'edited' WHERE conversation_id = $1`, [
+          conversationA,
+        ]),
+      ).rejects.toThrow(/permission denied/);
+      await expect(
+        as(db, asA, 'DELETE FROM public.chat_messages WHERE conversation_id = $1', [conversationA]),
+      ).rejects.toThrow(/permission denied/);
+      expect(
+        await count(db, 'SELECT 1 FROM public.chat_messages WHERE conversation_id = $1', [conversationA]),
+      ).toBe(2);
+    });
+
+    it('deleting a conversation removes its messages', async () => {
+      const res = await as(db, asA, 'DELETE FROM public.conversations WHERE id = $1', [conversationA]);
+      expect(res.affectedRows).toBe(1);
+      expect(
+        await count(db, 'SELECT 1 FROM public.chat_messages WHERE conversation_id = $1', [conversationA]),
+      ).toBe(0);
     });
   });
 

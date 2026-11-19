@@ -30,6 +30,14 @@ export type ThemeColors = {
   tabBarBorder: string;
   inputBackground: string;
   card: string;
+  /** Filled primary controls. White text meets 4.5:1. */
+  primaryButton: string;
+  /** Labels and initials on `primaryLight`. */
+  onPrimaryLight: string;
+  /** Filled danger controls. White text meets 4.5:1. */
+  danger: string;
+  /** Input, chip and checkbox borders. Meets 3:1 against the field fill. */
+  borderStrong: string;
 };
 
 export const lightColors: ThemeColors = {
@@ -42,13 +50,17 @@ export const lightColors: ThemeColors = {
   text: palette.text,
   textSecondary: palette.textSecondary,
   border: palette.border,
-  warning: palette.warning,
+  warning: '#B45309',
   error: palette.error,
   onPrimary: palette.white,
   tabBar: palette.white,
   tabBarBorder: palette.border,
   inputBackground: palette.white,
   card: palette.white,
+  primaryButton: palette.primary,
+  onPrimaryLight: palette.primaryDark,
+  danger: palette.error,
+  borderStrong: '#6B7280',
 };
 
 export const darkColors: ThemeColors = {
@@ -68,4 +80,8 @@ export const darkColors: ThemeColors = {
   tabBarBorder: '#374151',
   inputBackground: '#252F27',
   card: '#1A221B',
+  primaryButton: '#2E7D32',
+  onPrimaryLight: '#A5D6A7',
+  danger: '#B91C1C',
+  borderStrong: '#7C8591',
 };

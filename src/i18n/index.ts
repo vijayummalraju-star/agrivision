@@ -7,9 +7,18 @@ import te from '@/src/i18n/locales/te.json';
 import hi from '@/src/i18n/locales/hi.json';
 import type { LocaleCode } from '@/src/store/settingsStore';
 
-const deviceLang = Localization.getLocales()[0]?.languageCode ?? 'en';
-const fallbackLng: LocaleCode =
-  deviceLang === 'te' || deviceLang === 'hi' ? deviceLang : 'en';
+export const SUPPORTED_LOCALES: { code: LocaleCode; label: string }[] = [
+  { code: 'en', label: 'English' },
+  { code: 'te', label: 'తెలుగు' },
+  { code: 'hi', label: 'हिन्दी' },
+];
+
+export function toLocaleCode(value: string | null | undefined): LocaleCode {
+  return value === 'te' || value === 'hi' ? value : 'en';
+}
+
+/** Language of the phone, used until the user picks one in Settings. */
+export const deviceLocale: LocaleCode = toLocaleCode(Localization.getLocales()[0]?.languageCode);
 
 void i18next.use(initReactI18next).init({
   resources: {
@@ -17,13 +26,13 @@ void i18next.use(initReactI18next).init({
     te: { translation: te },
     hi: { translation: hi },
   },
-  lng: fallbackLng,
+  lng: deviceLocale,
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
 });
 
 export function setAppLanguage(locale: LocaleCode) {
-  void i18next.changeLanguage(locale);
+  if (i18next.language !== locale) void i18next.changeLanguage(locale);
 }
 
 export default i18next;

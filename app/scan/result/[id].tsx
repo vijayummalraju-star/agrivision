@@ -1,127 +1,267 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Alert, Platform, Share, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { ImagePreview } from '@/src/components/scan/ImagePreview';
+import { openScanTab } from '@/src/components/scan/openScanTab';
+import { ResultBody } from '@/src/components/scan/ResultBody';
+import { ScanFeedback } from '@/src/components/scan/ScanFeedback';
+import { Button } from '@/src/components/ui/Button';
+import { DemoBanner } from '@/src/components/ui/DisclaimerBanner';
+import { EmptyState } from '@/src/components/ui/EmptyState';
+import { ErrorState } from '@/src/components/ui/ErrorState';
+import { Loading } from '@/src/components/ui/Loading';
+import { Notice } from '@/src/components/ui/Notice';
 import { Screen } from '@/src/components/ui/Screen';
 import { Text } from '@/src/components/ui/Text';
-import { Loading } from '@/src/components/ui/Loading';
-import { DisclaimerBanner } from '@/src/components/ui/DisclaimerBanner';
-import { AssessmentBadge } from '@/src/components/scan/AssessmentBadge';
-import { Card } from '@/src/components/ui/Card';
-import { useScanResult } from '@/src/hooks/useScans';
-import { useScanSessionStore } from '@/src/store/scanSessionStore';
+import { useLocale } from '@/src/hooks/useLocale';
+import { useDeleteScan, useRetryScan, useScan, useScanImageUrl, useScanResult } from '@/src/hooks/useScans';
 import { analyzePlantResponseSchema } from '@/src/schemas/aiResult';
-import { SCAN_RESULT_FOOTER } from '@/src/constants/disclaimer';
+import { EdgeFunctionError } from '@/src/services/functionErrors';
+import { useScanSessionStore } from '@/src/store/scanSessionStore';
 import { spacing } from '@/src/theme';
+import type { AnalyzePlantResponse } from '@/src/types/ai';
+import { errorMessageKey } from '@/src/utils/errors';
+import { formatDateTime } from '@/src/utils/format';
+
+function scanAnother() {
+  openScanTab();
+}
 
 export default function ScanResultScreen() {
   const { t } = useTranslation();
+  const locale = useLocale();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const sessionResult = useScanSessionStore((s) => s.lastResult);
-  const dbResult = useScanResult(id && !id.startsWith('demo-') ? id : undefined);
+  const isDemoId = Boolean(id?.startsWith('demo-'));
+  const scanId = isDemoId ? undefined : id;
 
-  if (id?.startsWith('demo-') && sessionResult) {
-    return <ResultBody analysis={sessionResult.analysis} isDemo={sessionResult.isDemo} title={t('scan.resultTitle')} />;
-  }
+  const sessionResult = useScanSessionStore((s) => (s.lastResult?.scanId === id ? s.lastResult : null));
+  const localUri = useScanSessionStore((s) => s.pendingUri);
 
-  if (dbResult.isLoading) {
-    return <Loading />;
-  }
+  const scan = useScan(scanId);
+  const stored = useScanResult(scanId);
+  const image = useScanImageUrl(sessionResult ? null : scan.data?.storage_path);
+  const remove = useDeleteScan();
+  const retry = useRetryScan();
+  const [actionErrorKey, setActionErrorKey] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const shareLock = useRef(false);
+  const confirming = useRef(false);
+  const photoWidth = useScanSessionStore((s) => s.width);
+  const photoHeight = useScanSessionStore((s) => s.height);
 
-  const payload = dbResult.data?.payload;
-  const parsed = payload ? analyzePlantResponseSchema.safeParse(payload) : null;
+  // Stored payloads are validated again before anything is shown.
+  const parsed = stored.data ? analyzePlantResponseSchema.safeParse(stored.data.payload) : null;
+  const analysis: AnalyzePlantResponse | null =
+    sessionResult?.analysis ?? (parsed?.success ? parsed.data : null);
+  const isDemo = Boolean(sessionResult?.isDemo) || isDemoId;
 
-  if (sessionResult && sessionResult.scanId === id) {
-    return <ResultBody analysis={sessionResult.analysis} isDemo={sessionResult.isDemo} title={t('scan.resultTitle')} />;
-  }
+  const confirmDelete = () => {
+    if (!scanId || confirming.current || remove.isPending) return;
+    confirming.current = true;
+    Alert.alert(t('history.deleteTitle'), t('history.deleteBody'), [
+      { text: t('common.cancel'), style: 'cancel', onPress: () => { confirming.current = false; } },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: () => {
+          confirming.current = false;
+          setActionErrorKey(null);
+          remove.mutate(scanId, {
+            onSuccess: () => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/(tabs)/history');
+            },
+            onError: (error) => setActionErrorKey(errorMessageKey(error, 'errors.deleteFailed')),
+          });
+        },
+      },
+    ], { onDismiss: () => { confirming.current = false; } });
+    if (Platform.OS === 'web') confirming.current = false;
+  };
 
-  if (!parsed?.success) {
+  const share = async (shared: AnalyzePlantResponse) => {
+    if (shareLock.current) return;
+    shareLock.current = true;
+    setSharing(true);
+    const lines = [
+      isDemo ? t('demo.title') : null,
+      `${t('app.name')} – ${t('share.heading')}`,
+      `${t('share.plant')}: ${shared.plantName ?? t('result.unknownPlant')}`,
+      `${t('share.assessment')}: ${t(`assessment.${shared.assessmentStatus}`)}`,
+      ...shared.issues.map((issue) => `• ${issue.name}: ${issue.description}`),
+      shared.careSuggestions.length > 0 ? `${t('result.careTitle')}:` : null,
+      ...shared.careSuggestions.map((tip) => `• ${tip}`),
+      '',
+      t('disclaimer.educational'),
+    ].filter((line): line is string => line !== null);
+    try {
+      await Share.share({ message: lines.join('\n') });
+    } catch {
+      setActionErrorKey('errors.shareFailed');
+    } finally {
+      shareLock.current = false;
+      setSharing(false);
+    }
+  };
+
+  if (isDemoId && !sessionResult) {
     return (
       <Screen>
-        <Text>Result not found or still processing.</Text>
+        <EmptyState
+          title={t('result.demoGone')}
+          actionLabel={t('result.scanAnother')}
+          onAction={scanAnother}
+          icon="flask-outline"
+        />
       </Screen>
     );
   }
 
-  return <ResultBody analysis={parsed.data} isDemo={false} title={t('scan.resultTitle')} />;
-}
+  if (!analysis && (scan.isLoading || stored.isLoading)) {
+    return <Loading message={t('common.loading')} />;
+  }
 
-function ResultBody({
-  analysis,
-  isDemo,
-  title,
-}: {
-  analysis: import('@/src/types/ai').AnalyzePlantResponse;
-  isDemo?: boolean;
-  title: string;
-}) {
+  if (!analysis && (scan.isError || stored.isError)) {
+    return (
+      <Screen>
+        <ErrorState
+          message={t(errorMessageKey(scan.error ?? stored.error, 'errors.loadFailed'))}
+          onRetry={() => {
+            void scan.refetch();
+            void stored.refetch();
+          }}
+        />
+      </Screen>
+    );
+  }
+
+  const scanRow = scan.data ?? null;
+
+  if (!analysis && (!scanRow || scanRow.status === 'deleted')) {
+    return (
+      <Screen>
+        <EmptyState title={t('errors.scanNotFound')} icon="search-outline" />
+      </Screen>
+    );
+  }
+
+  const imageUri = sessionResult ? localUri : (image.data ?? null);
+
+  if (!analysis && scanRow) {
+    const failed = scanRow.status === 'failed';
+    const reasonKey = failed
+      ? errorMessageKey(new EdgeFunctionError('', scanRow.error_message, 500), 'errors.scanFailed')
+      : stored.data
+        ? 'errors.aiInvalid'
+        : 'result.processing';
+
+    return (
+      <Screen scroll>
+        <ImagePreview
+          uri={imageUri}
+          loading={image.isLoading}
+          imageWidth={sessionResult ? photoWidth : undefined}
+          imageHeight={sessionResult ? photoHeight : undefined}
+        />
+        <Text variant="title">{t(failed ? 'scan.failedTitle' : 'result.pendingTitle')}</Text>
+        <Text secondary variant="caption">
+          {formatDateTime(scanRow.created_at, locale)}
+        </Text>
+        <Notice tone={failed ? 'error' : 'info'} message={t(reasonKey)} />
+        {failed ? (
+          <Text secondary variant="bodySmall">
+            {t('scan.failedNoResult')}
+          </Text>
+        ) : null}
+        {retry.isError ? (
+          <Notice tone="error" message={t(errorMessageKey(retry.error, 'errors.scanFailed'))} />
+        ) : null}
+        {actionErrorKey ? <Notice tone="error" message={t(actionErrorKey)} /> : null}
+
+        {failed ? (
+          <Button
+            title={t('result.retry')}
+            onPress={() =>
+              retry.mutate(scanRow, {
+                onSuccess: (result) => useScanSessionStore.getState().setLastResult(result),
+              })
+            }
+            loading={retry.isPending}
+            fullWidth
+          />
+        ) : (
+          <Button
+            title={t('common.refresh')}
+            onPress={() => {
+              void scan.refetch();
+              void stored.refetch();
+            }}
+            loading={scan.isFetching || stored.isFetching}
+            fullWidth
+          />
+        )}
+        <Button title={t('result.scanAnother')} variant="outline" onPress={scanAnother} fullWidth />
+        <Button
+          title={t('common.delete')}
+          variant="danger"
+          onPress={confirmDelete}
+          loading={remove.isPending}
+          disabled={retry.isPending}
+          fullWidth
+        />
+      </Screen>
+    );
+  }
+
+  if (!analysis) return null;
+
   return (
-    <Screen padded={false}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text variant="title" accessibilityRole="header">
-          {title}
+    <Screen scroll>
+      {isDemo ? <DemoBanner /> : null}
+      <ImagePreview
+        uri={imageUri}
+        loading={image.isLoading}
+        imageWidth={sessionResult ? photoWidth : undefined}
+        imageHeight={sessionResult ? photoHeight : undefined}
+      />
+      {scanRow ? (
+        <Text secondary variant="caption">
+          {formatDateTime(scanRow.created_at, locale)}
         </Text>
+      ) : null}
 
-        {isDemo ? (
-          <Text variant="label" style={styles.demo}>
-            Demo — not real AI analysis
-          </Text>
-        ) : null}
+      <ResultBody analysis={analysis} />
 
-        <AssessmentBadge status={analysis.assessmentStatus} />
+      {actionErrorKey ? <Notice tone="error" message={t(actionErrorKey)} /> : null}
 
-        {analysis.plantName ? (
-          <Text variant="subtitle" style={styles.plantName}>
-            {analysis.plantName}
-          </Text>
-        ) : null}
+      <View style={styles.actions}>
+        <Button
+          title={t('result.share')}
+          variant="secondary"
+          onPress={() => share(analysis)}
+          loading={sharing}
+          fullWidth
+        />
+        <Button title={t('result.scanAnother')} onPress={scanAnother} fullWidth />
+      </View>
 
-        <DisclaimerBanner text={analysis.disclaimer} demo={isDemo} />
-
-        <Card>
-          <Text variant="label">Educational notes</Text>
-          <Text secondary style={styles.blockText}>
-            {analysis.educationalNotes}
-          </Text>
-        </Card>
-
-        {analysis.issues.length > 0 ? (
-          <View style={styles.section}>
-            <Text variant="subtitle">Possible issues</Text>
-            {analysis.issues.map((issue) => (
-              <Card key={issue.name}>
-                <Text variant="label">{issue.name}</Text>
-                <Text secondary>{issue.description}</Text>
-                {issue.severityHint ? (
-                  <Text variant="caption">Severity hint: {issue.severityHint}</Text>
-                ) : null}
-              </Card>
-            ))}
-          </View>
-        ) : null}
-
-        {analysis.careSuggestions.length > 0 ? (
-          <View style={styles.section}>
-            <Text variant="subtitle">Care suggestions</Text>
-            {analysis.careSuggestions.map((tip) => (
-              <Text key={tip} secondary>
-                • {tip}
-              </Text>
-            ))}
-          </View>
-        ) : null}
-
-        <Text variant="caption" secondary>
-          {SCAN_RESULT_FOOTER}
-        </Text>
-      </ScrollView>
+      {!isDemo && scanId ? (
+        <>
+          <ScanFeedback scanId={scanId} title={t('feedback.scanTitle')} />
+          <Button
+            title={t('result.delete')}
+            variant="danger"
+            onPress={confirmDelete}
+            loading={remove.isPending}
+            fullWidth
+          />
+        </>
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxxl },
-  demo: { color: '#F59E0B' },
-  plantName: { marginTop: spacing.sm },
-  blockText: { marginTop: spacing.xs },
-  section: { gap: spacing.md },
+  actions: { gap: spacing.md },
 });

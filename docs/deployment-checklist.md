@@ -81,7 +81,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon / publishable key from `npx supabase status`
 | Web / iOS simulator | `http://127.0.0.1:54321` |
 
 Restart Expo with a clean cache after changing env files: `npx expo start -c`.
-Email confirmation is off locally (`enable_confirmations = false`); any test emails appear at http://127.0.0.1:54324.
+Email confirmation is enabled locally (`enable_confirmations = true`, `minimum_password_length = 8`, `[api] schemas = ["public", "graphql_public"]`); confirmation and password-reset emails appear at http://127.0.0.1:54324.
 To return to demo mode, delete or rename `.env.local`.
 
 ## 4. Supabase cloud (free project — needs your account)
@@ -92,7 +92,7 @@ To return to demo mode, delete or rename `.env.local`.
    ```powershell
    npx supabase login                                # opens your browser — you approve it
    npx supabase link --project-ref YOUR_PROJECT_REF  # asks for the database password
-   npx supabase db push --include-seed               # applies all migrations + disease seed
+   npx supabase db push --include-seed               # applies all migrations + idempotent disease seed
    npx supabase functions deploy analyze-plant agricultural-assistant delete-scan delete-account
    ```
 4. Set AI secrets on the server (never in the app). Safest: put them in `supabase/functions/.env` (gitignored) and run
@@ -104,7 +104,16 @@ To return to demo mode, delete or rename `.env.local`.
    npx supabase secrets set AI_PROVIDER=gemini GEMINI_API_KEY=your-key
    # or: AI_PROVIDER=openai OPENAI_API_KEY=sk-...
    ```
-5. Dashboard → **Authentication → URL Configuration**: add `agrivision://reset-password` to Redirect URLs (password-reset deep link).
+5. Dashboard → **Authentication → URL Configuration → Redirect URLs** — the owner must add
+   these by hand; without them the links in the confirmation and password-reset emails do not
+   open the app:
+   - `agrivision://**` — development builds and release builds (the app's own scheme; also configured in `supabase/config.toml` locally).
+   - The Expo Go address, when testing in Expo Go. `npm start` prints it, for example
+     `exp://192.168.1.5:8081`. Add it with `/--/**` at the end:
+     `exp://192.168.1.5:8081/--/**`. It changes when your PC's IP address changes, so update
+     it then. Remove `exp://` entries before a public release.
+
+   The app uses **PKCE-only** auth links (`flowType: 'pkce'`): Supabase sends a single-use `?code=...` back to `/login` (email confirmation) or `/reset-password` (password reset), which must be opened on the same device where the email was requested (raw `access_token` / `token_hash` links are ignored). Also enable email confirmations and set minimum password length to `8` under **Authentication → Providers → Email**, and remove `storage` from **Settings → API → Exposed schemas** so only `public` and `graphql_public` are exposed.
 6. Dashboard → **Project Settings → API Keys**: copy the Project URL and the **anon / publishable** key into `.env`:
    ```env
    EXPO_PUBLIC_DEMO_MODE=false
@@ -112,14 +121,38 @@ To return to demo mode, delete or rename `.env.local`.
    EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
    ```
    Never copy the `service_role` / secret key into the app or `.env`.
-7. Dashboard → **Advisors → Security Advisor**: should show no SECURITY DEFINER / RLS warnings for our tables.
+7. Dashboard → **Advisors → Security Advisor**: should show no SECURITY DEFINER / RLS warnings for our tables. Offline catalog checks (`npm run test:db`, `tests/db/security.hardening.test.ts`) verify RLS on every `public` table, zero `anon` table/sequence privileges, `profiles` column-level `UPDATE (display_name, locale, ai_consent_at)`, `SECURITY DEFINER` execute revocations, and fixed `search_path = ''` on every `public` function.
 
 Do **not** run `npm run test:integration` against the cloud project (it creates and deletes users; the runner refuses non-local URLs).
+
+### 4a. Pending for the existing live project (owner action)
+
+The app in this repository is ahead of the live project. Nothing below was run by the coding
+agent; run it yourself when you are ready.
+
+- [ ] **Migrations pending:** `20260101000005_app_fields.sql` ("migration 0005": new columns
+      such as `plants.crop_type`, `plants.planting_date`, `scans.summary`,
+      `profiles.ai_consent_at`, `diseases.category`, server-only chat messages, feedback
+      ownership) and `20261118174606_security_hardening_2.sql` (`anon` zero grants, `profiles`
+      column-level `UPDATE`, `SECURITY DEFINER` + `search_path` hardening, deleted-scan summary
+      redaction, and `diseases.category` backfill). See what the live project
+      has with `npx supabase migration list`, then apply with `npx supabase db push`
+      (optional `--include-seed` safely upserts the disease library). Until this is done, My Plants,
+      History, AI consent and the disease category filter fail against the live database.
+- [ ] **Functions need a redeploy** (all four changed, pin `npm:@supabase/supabase-js@2.119.0`,
+      log via `describeError`, and `supabase/config.toml` sets `verify_jwt = false` — see
+      `docs/edge-functions.md`):
+      `npx supabase functions deploy analyze-plant agricultural-assistant delete-scan delete-account`
+- [ ] **Redirect URLs** from step 5 above.
+- [ ] After deploying, check once that a call without a token is refused: each function must
+      answer `401` with `"code":"UNAUTHORIZED"`.
+- [ ] Try on a phone: register → confirm email → scan → history → delete scan → delete account.
+      None of this has been verified on a device yet (`docs/development-progress.md`).
 
 ## 5. Mobile / Expo
 
 1. Copy `.env.example` → `.env` and fill values (or keep `EXPO_PUBLIC_DEMO_MODE=true`).
-2. Install Expo Go on Android **or** create a development build (camera plugins may need a dev build depending on SDK/Go support).
+2. Install Expo Go on Android **or** create a development build (camera plugins may need a dev build depending on SDK/Go support). `app.json` sets Android `allowBackup: false`, blocks `android.permission.RECORD_AUDIO` (`blockedPermissions` + `expo-camera` `recordAudioAndroid: false`), and uses the Android system photo picker without `READ_MEDIA_IMAGES`.
 3. `npm start`, then press `a` for the Android emulator or scan the QR code.
 
 ## 6. EAS Build (optional — needs Expo account)
@@ -133,8 +166,9 @@ Do **not** run `npm run test:integration` against the cloud project (it creates 
 
 ## 7. Store release (later)
 
+- [ ] Have the in-app privacy policy and terms reviewed (drafts in `src/i18n/locales/*.json` under `legal`); they are not legal advice
 - [ ] Privacy policy URL (plant photos are personal data)
 - [ ] Educational disclaimer in store listing
 - [ ] Android package name + signing credentials
 - [ ] iOS bundle id + Apple Developer account
-- [ ] In-app “Delete account” button wired to the `delete-account` function (function exists; no UI calls it yet)
+- [ ] Try the in-app “Delete account” button (Settings) on a device — it calls the `delete-account` function but has not been verified on a phone

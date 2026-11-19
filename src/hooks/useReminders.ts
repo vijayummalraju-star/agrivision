@@ -1,0 +1,65 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getScheduledReminderIds, hasNotificationPermission } from '@/src/services/notifications';
+import {
+  createReminder,
+  deleteReminder,
+  listReminders,
+  type ReminderInput,
+} from '@/src/services/reminders';
+import { useAuthStore } from '@/src/store/authStore';
+import type { Reminder } from '@/src/types/database';
+
+export const reminderKeys = {
+  all: ['reminders'] as const,
+  list: (userId: string | undefined) => ['reminders', 'list', userId] as const,
+  scheduled: ['reminders', 'scheduled'] as const,
+  permission: ['reminders', 'permission'] as const,
+};
+
+export function useReminders() {
+  const userId = useAuthStore((s) => s.user?.id);
+  return useQuery({
+    queryKey: reminderKeys.list(userId),
+    queryFn: () => listReminders(userId!),
+    enabled: Boolean(userId),
+  });
+}
+
+/** Ids of the notifications that are really scheduled on this device. */
+export function useScheduledReminderIds() {
+  return useQuery({
+    queryKey: reminderKeys.scheduled,
+    queryFn: getScheduledReminderIds,
+    staleTime: 0,
+    networkMode: 'always',
+  });
+}
+
+export function useNotificationPermission() {
+  return useQuery({
+    queryKey: reminderKeys.permission,
+    queryFn: hasNotificationPermission,
+    staleTime: 0,
+    networkMode: 'always',
+  });
+}
+
+export function useCreateReminder() {
+  const userId = useAuthStore((s) => s.user?.id);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ReminderInput) => {
+      if (!userId) throw new Error('errors.sessionExpired');
+      return createReminder(userId, input);
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: reminderKeys.all }),
+  });
+}
+
+export function useDeleteReminder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (reminder: Reminder) => deleteReminder(reminder),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: reminderKeys.all }),
+  });
+}

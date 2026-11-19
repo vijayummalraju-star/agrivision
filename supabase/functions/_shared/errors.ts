@@ -13,6 +13,8 @@ export type ErrorCode =
   | "INVALID_REQUEST"
   | "PROMPT_REJECTED"
   | "IMAGE_NOT_FOUND"
+  | "INVALID_IMAGE"
+  | "PLANT_NOT_FOUND"
   | "SCAN_NOT_FOUND"
   | "SCAN_PATH_MISMATCH"
   | "SCAN_IN_PROGRESS"
@@ -116,6 +118,19 @@ export function knownErrorResponse(err: unknown): Response | null {
     return aiErrorResponse(err);
   }
   return null;
+}
+
+/**
+ * What may be written to function logs about an error: its name and message.
+ * Stacks, causes and attached request or provider data stay out of the logs.
+ */
+export function describeError(err: unknown): string {
+  const text = err instanceof Error
+    ? `${err.name}: ${err.message}`
+    : typeof err === "object" && err !== null && "message" in err
+    ? String((err as { message: unknown }).message)
+    : "unknown error";
+  return text.slice(0, 300);
 }
 
 export function internalErrorResponse(): Response {

@@ -1,21 +1,37 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { APP_CONFIG } from '@/src/constants/config';
 
+/** A scan the user asked for while offline. It is sent when a connection returns. */
 export type OfflineQueueItem = {
   id: string;
   type: 'scan_upload';
+  /** Owner of the draft. Drafts are never uploaded under another account. */
+  userId: string;
   localUri: string;
   mimeType?: string;
+  width?: number;
+  height?: number;
   plantId?: string;
   userNotes?: string;
+  cropType?: string;
   createdAt: string;
+  /** i18n key set when this draft cannot be sent again as it is. */
+  syncError?: string;
 };
+
+export const MAX_OFFLINE_ITEMS = 10;
 
 async function readQueue(): Promise<OfflineQueueItem[]> {
   const raw = await AsyncStorage.getItem(APP_CONFIG.offlineQueueKey);
   if (!raw) return [];
   try {
-    return JSON.parse(raw) as OfflineQueueItem[];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    // Drafts saved before ownership was recorded cannot be attributed; drop them.
+    return parsed.filter(
+      (item): item is OfflineQueueItem =>
+        typeof item === 'object' && item !== null && typeof (item as OfflineQueueItem).userId === 'string',
+    );
   } catch {
     return [];
   }
@@ -29,8 +45,12 @@ export async function enqueueOfflineScan(
   item: Omit<OfflineQueueItem, 'id' | 'createdAt' | 'type'>,
 ): Promise<OfflineQueueItem> {
   const queue = await readQueue();
+  const mine = queue.filter((q) => q.userId === item.userId);
+  if (mine.length >= MAX_OFFLINE_ITEMS) {
+    throw new Error('OFFLINE_QUEUE_FULL');
+  }
   const entry: OfflineQueueItem = {
-    id: `offline_${Date.now()}`,
+    id: `offline_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     type: 'scan_upload',
     createdAt: new Date().toISOString(),
     ...item,
@@ -40,8 +60,23 @@ export async function enqueueOfflineScan(
   return entry;
 }
 
-export async function getOfflineQueue(): Promise<OfflineQueueItem[]> {
-  return readQueue();
+/** Drafts for one user, oldest first. */
+export async function getOfflineQueue(userId: string): Promise<OfflineQueueItem[]> {
+  const queue = await readQueue();
+  return queue.filter((q) => q.userId === userId);
+}
+
+/** Keeps a draft that cannot be sent again, and records a translated reason. */
+export async function markOfflineSyncError(id: string, errorKey: string): Promise<void> {
+  const key = asDraftErrorKey(errorKey) ?? 'errors.scanFailed';
+  const queue = await readQueue();
+  await writeQueue(queue.map((item) => (item.id === id ? { ...item, syncError: key } : item)));
+}
+
+/** True when `value` is an i18n key this app is allowed to show for a draft. */
+export function asDraftErrorKey(value: string | undefined): string | null {
+  if (!value) return null;
+  return /^(errors|validation)\.[A-Za-z0-9]+$/.test(value) ? value : null;
 }
 
 export async function removeOfflineItem(id: string): Promise<void> {
@@ -49,6 +84,7 @@ export async function removeOfflineItem(id: string): Promise<void> {
   await writeQueue(queue.filter((q) => q.id !== id));
 }
 
+/** Removes every draft on this device (used on sign-out and account deletion). */
 export async function clearOfflineQueue(): Promise<void> {
   await AsyncStorage.removeItem(APP_CONFIG.offlineQueueKey);
 }

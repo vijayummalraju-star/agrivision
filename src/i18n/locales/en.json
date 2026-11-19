@@ -10,55 +10,581 @@
     "history": "History",
     "profile": "Profile"
   },
-  "auth": {
-    "login": "Sign in",
-    "register": "Create account",
-    "email": "Email",
-    "password": "Password",
-    "displayName": "Your name",
-    "confirmPassword": "Confirm password",
-    "forgot": "Forgot password?",
-    "noAccount": "New here? Create an account",
-    "hasAccount": "Already have an account? Sign in",
-    "verifyTitle": "Verify email",
-    "resetTitle": "Set new password"
-  },
-  "home": {
-    "greeting": "Welcome",
-    "scanCta": "Scan a leaf or stem",
-    "recentScans": "Recent scans",
-    "myPlants": "Your plants"
-  },
-  "scan": {
-    "camera": "Take photo",
-    "gallery": "Choose from gallery",
-    "analyzing": "Analyzing your photo…",
-    "resultTitle": "Scan results",
-    "demoBadge": "Demo — not real AI analysis",
-    "offlineQueued": "Saved offline — will upload when connected"
-  },
-  "plants": {
-    "add": "Add plant",
-    "empty": "No plants yet. Add your crops or garden plants to track scans."
-  },
-  "history": {
-    "title": "Scan history",
-    "empty": "No scans yet. Tap Scan to check a plant."
-  },
-  "settings": {
-    "title": "Settings",
-    "language": "Language",
-    "theme": "Theme",
-    "signOut": "Sign out",
-    "deleteAccount": "Delete account",
-    "deleteAccountConfirm": "This permanently deletes your account, plants, scans, photos and chats. This cannot be undone.",
-    "deleteAccountFailed": "Could not delete your account. Check your connection and try again."
+  "titles": {
+    "capture": "Scan a plant",
+    "preview": "Check your photo",
+    "result": "Scan result",
+    "plantNew": "Add plant",
+    "plant": "Plant",
+    "plantEdit": "Edit plant",
+    "diseases": "Disease library",
+    "disease": "Disease details",
+    "assistant": "Plant assistant",
+    "chat": "Conversation",
+    "reminders": "Reminders",
+    "reminderNew": "New reminder",
+    "settings": "Settings",
+    "editProfile": "Edit profile",
+    "changePassword": "Change password",
+    "feedback": "Send feedback",
+    "privacy": "Privacy policy",
+    "terms": "Terms of use",
+    "about": "About",
+    "notFound": "Not found"
   },
   "common": {
+    "back": "Back",
+    "loading": "Loading…",
+    "retry": "Try again",
     "continue": "Continue",
     "cancel": "Cancel",
     "save": "Save",
-    "retry": "Try again",
-    "loading": "Loading…"
+    "delete": "Delete",
+    "openSettings": "Open phone settings",
+    "seeAll": "See all",
+    "loadMore": "Load more",
+    "refresh": "Refresh",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
+  },
+  "auth": {
+    "login": "Sign in",
+    "register": "Create account",
+    "forgotTitle": "Forgot password",
+    "verifyTitle": "Confirm your email",
+    "resetTitle": "Set a new password",
+    "email": "Email",
+    "password": "Password",
+    "confirmingLink": "Checking your link…",
+    "forgot": "Forgot password?",
+    "noAccount": "New here? Create an account",
+    "registerIntro": "Create an account to save your plants and scan history.",
+    "displayName": "Your name",
+    "passwordHint": "At least 8 characters.",
+    "confirmPassword": "Confirm password",
+    "acceptTerms": "I agree to the Terms of use and the Privacy policy.",
+    "hasAccount": "Already have an account? Sign in",
+    "verifyHeading": "Check your email",
+    "verifyBody": "We sent you a confirmation link. Open the email on this phone and tap the link to finish creating your account.",
+    "verifySpam": "If you cannot find it, look in your spam or junk folder.",
+    "resendDone": "A new email is on its way.",
+    "resendWait": "Send again in {{seconds}} s",
+    "resend": "Send the email again",
+    "codeHeading": "Have a code instead?",
+    "codeBody": "If your email shows a number code, type it here.",
+    "code": "Code from the email",
+    "verifyCode": "Confirm code",
+    "backToLogin": "Back to sign in",
+    "forgotBody": "Enter the email you signed up with. We will send you a link to choose a new password.",
+    "resetSentTitle": "Check your email",
+    "resetSentBody": "If an account exists for this email, a password reset link has been sent. Open it on this phone.",
+    "haveCode": "I have a code from the email",
+    "sendAgain": "Send a new reset email",
+    "sendReset": "Send reset link",
+    "passwordUpdatedTitle": "Password updated",
+    "passwordUpdatedBody": "Use your new password the next time you sign in.",
+    "resetBody": "Choose a new password for your account.",
+    "newPassword": "New password",
+    "savePassword": "Save new password",
+    "resetLinkHeading": "Open the link from your email",
+    "resetLinkBody": "To choose a new password, open the reset email on this phone and tap the link."
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "No connection to the server. Check your internet and try again.",
+    "signInFailed": "Could not sign you in. Please try again.",
+    "signUpFailed": "Could not create your account. Please try again.",
+    "resendFailed": "Could not send the email. Please try again later.",
+    "codeInvalid": "That code is not correct or has expired.",
+    "resetSendFailed": "Could not send the reset email. Please try again later.",
+    "passwordUpdateFailed": "Could not update your password. Please try again.",
+    "linkInvalid": "This link is not valid or has already been used. Ask for a new email.",
+    "linkWrongDevice": "Open this link on the same phone where you requested the email, or ask for a new email here.",
+    "pickerFailed": "Could not open the photo. Please try again.",
+    "draftFailed": "Could not save the photo on this phone.",
+    "scanFailed": "The scan could not be completed. Please try again.",
+    "deleteFailed": "Could not delete. Please try again.",
+    "deleteAccountFailed": "Could not delete your account. Check your connection and try again.",
+    "shareFailed": "Could not open sharing on this phone.",
+    "loadFailed": "Could not load this. Check your connection and try again.",
+    "saveFailed": "Could not save. Please try again.",
+    "feedbackFailed": "Could not send your feedback. Please try again.",
+    "assistantFailed": "The assistant could not answer. Please try again.",
+    "scanNotFound": "This scan was not found. It may have been deleted.",
+    "plantNotFound": "This plant was not found. It may have been deleted.",
+    "aiInvalid": "The analysis came back in an unexpected form. Please try again.",
+    "sessionExpired": "Your session has ended. Please sign in again.",
+    "notAllowed": "You are not allowed to do that.",
+    "rateLimited": "Too many requests. Please wait a while and try again.",
+    "invalidRequest": "The request was not accepted. Please try again.",
+    "promptRejected": "That text could not be used. Please describe the plant problem in simple words.",
+    "imageMissing": "The photo could not be found on the server. Please take it again.",
+    "imageType": "This file is not a supported photo. Use a JPEG, PNG or WebP image.",
+    "imageTooLarge": "This photo is too large. Choose a smaller photo.",
+    "imageTooSmall": "This photo is too small to assess. Take a closer, sharper photo.",
+    "scanInProgress": "This scan is still being analysed. Please wait a moment.",
+    "conversationNotFound": "This conversation was not found. It may have been deleted.",
+    "aiNotConfigured": "Photo analysis is not set up on the server yet.",
+    "aiBusy": "The analysis service is busy. Please try again in a few minutes.",
+    "aiFailed": "The analysis service had a problem. Please try again.",
+    "aiTimeout": "The analysis took too long. Please try again.",
+    "server": "The server had a problem. Please try again later.",
+    "invalidCredentials": "The email or password is not correct.",
+    "emailNotConfirmed": "Please confirm your email first. Open the link we sent you.",
+    "emailInUse": "An account with this email already exists. Try signing in.",
+    "weakPassword": "This password is too easy to guess. Choose a stronger one.",
+    "samePassword": "The new password must be different from the old one.",
+    "emailRateLimited": "Too many emails were requested. Please wait a few minutes.",
+    "codeExpired": "This link or code has expired. Ask for a new email.",
+    "signupDisabled": "New accounts cannot be created at the moment.",
+    "scanCancelled": "The scan was cancelled.",
+    "offlineQueueFull": "Too many photos are waiting to be sent. Connect to the internet or discard some.",
+    "notificationsDenied": "Notifications are turned off for this app."
+  },
+  "validation": {
+    "email": "Enter a valid email address.",
+    "passwordMin": "Use at least 8 characters.",
+    "passwordMax": "Use no more than 128 characters.",
+    "passwordRequired": "Enter your password.",
+    "nameShort": "Enter at least 2 characters.",
+    "nameLong": "Use no more than 80 characters.",
+    "acceptTerms": "You must agree to continue.",
+    "passwordMismatch": "The passwords do not match.",
+    "code": "Enter the 6 to 8 digit code.",
+    "plantNameRequired": "Give the plant a name.",
+    "dateFormat": "Enter a real date as YYYY-MM-DD that is not in the future.",
+    "invalid": "This value is not valid."
+  },
+  "onboarding": {
+    "scan": {
+      "title": "Scan a plant",
+      "body": "Take a clear photo of a leaf, stem or fruit that worries you."
+    },
+    "learn": {
+      "title": "Learn what it may be",
+      "body": "Get an educational assessment of possible issues and simple care ideas. It is not a laboratory diagnosis."
+    },
+    "protect": {
+      "title": "Protect your crop",
+      "body": "Keep a history for each plant, set reminders to inspect it and read the disease library."
+    },
+    "skip": "Skip",
+    "next": "Next",
+    "start": "Get started",
+    "progress": "Step {{current}} of {{total}}"
+  },
+  "offline": {
+    "banner": "You are offline. Some features are not available.",
+    "savedCopy": "Showing information saved on this phone. It may be out of date."
+  },
+  "disclaimer": {
+    "short": "Educational guidance only, not a laboratory diagnosis.",
+    "educational": "AgriVision AI gives educational guidance only. It is not a laboratory diagnosis and may be wrong. For serious or spreading problems, consult a local agricultural officer or plant health expert.",
+    "resultFooter": "This assessment was produced by AI from one photo and may be wrong. Confirm with a local agricultural expert before treating your crop."
+  },
+  "demo": {
+    "title": "Demo mode",
+    "body": "This is sample data for trying the app. It is not a real AI analysis of your photo."
+  },
+  "assessment": {
+    "healthy": "Looks healthy",
+    "possible_issue": "Possible issue",
+    "uncertain": "Uncertain",
+    "not_a_plant": "Not a plant",
+    "failed": "Failed",
+    "pending": "In progress"
+  },
+  "scan": {
+    "photoUnavailable": "Photo not available",
+    "photoLabel": "Photo of the plant",
+    "captureTitle": "Take or choose a photo",
+    "forPlant": "For: {{name}}",
+    "tipsTitle": "For a useful photo",
+    "photoTips": {
+      "light": "Use daylight and avoid strong shadows.",
+      "close": "Move close so the affected part fills the picture.",
+      "focus": "Hold still and make sure the photo is sharp.",
+      "single": "Show one leaf, stem or fruit at a time."
+    },
+    "cameraDeniedTitle": "Camera access is off",
+    "galleryDeniedTitle": "Photo access is off",
+    "permissionAskAgain": "Allow access when asked so you can add a photo.",
+    "permissionBlocked": "Allow access for AgriVision AI in your phone settings, then come back.",
+    "camera": "Take photo",
+    "gallery": "Choose from gallery",
+    "cropLabel": "Crop (optional)",
+    "plantLabel": "Save to one of my plants (optional)",
+    "notesLabel": "What have you noticed? (optional)",
+    "notesPlaceholder": "For example: yellow spots on the lower leaves since last week",
+    "notesCount": "{{used}} of {{max}} characters",
+    "offlineExplain": "You are offline. Save this photo on your phone and it will be analysed when you are connected again.",
+    "saveDraft": "Save for later",
+    "analyze": "Analyse photo",
+    "chooseAnother": "Choose another photo",
+    "failedTitle": "Scan not completed",
+    "failedNoResult": "No result was saved for this scan.",
+    "stages": {
+      "preparing": "Preparing the photo",
+      "uploading": "Uploading securely",
+      "analyzing": "Analysing the plant"
+    },
+    "keepOpen": "Please keep the app open. This can take up to a minute.",
+    "cancelNote": "If you cancel now, the scan may still finish and appear in your history."
+  },
+  "consent": {
+    "title": "Before your first scan",
+    "body": "Your photo and notes are sent over the internet to our server and to an AI service to be analysed. Do not include people, faces or personal documents in the photo.",
+    "agree": "I understand and agree",
+    "required": "Please agree before the photo can be analysed."
+  },
+  "home": {
+    "greeting": "Welcome",
+    "greetingName": "Welcome, {{name}}",
+    "draftsWaiting": "Photos waiting to be analysed: {{drafts}}",
+    "viewDrafts": "View",
+    "statScans": "Scans",
+    "statPlants": "Plants",
+    "statDrafts": "Waiting",
+    "tipTitle": "Tip of the day",
+    "recentScans": "Recent scans",
+    "recentUnavailable": "Recent scans could not be loaded.",
+    "myPlants": "My plants",
+    "commonIssues": "Common plant problems",
+    "browseLibrary": "Browse the disease library",
+    "libraryUnavailable": "The disease library could not be loaded.",
+    "moreTitle": "More tools",
+    "assistantTitle": "Ask the plant assistant",
+    "assistantBody": "Ask general questions about plant care.",
+    "remindersTitle": "Reminders",
+    "remindersBody": "Remember to inspect, water or re-scan."
+  },
+  "tips": {
+    "0": "Look at your plants at least once a week. Check both sides of the leaves, where problems often start.",
+    "1": "Water at the base of the plant in the morning. Wet leaves overnight can encourage fungal disease.",
+    "2": "Remove badly affected leaves and keep them away from healthy plants. Wash your hands and tools afterwards.",
+    "3": "Give plants enough space. Good air movement helps leaves dry and lowers the risk of disease.",
+    "4": "Growing a different crop in the same soil each season helps break the cycle of pests and diseases.",
+    "5": "Yellow leaves have many causes, such as too much water, too little water or missing nutrients. Check the soil before acting.",
+    "6": "Before using any product on your crop, ask a local agricultural officer and always follow the label."
+  },
+  "history": {
+    "empty": "No scans yet. Scan a plant to start your history.",
+    "untitledScan": "Plant scan",
+    "openLabel": "Open scan: {{title}}, {{date}}",
+    "deleteLabel": "Delete scan: {{title}}",
+    "deleteTitle": "Delete this scan?",
+    "deleteBody": "The photo and its result will be permanently deleted.",
+    "discardDraftTitle": "Discard this photo?",
+    "discardDraftBody": "The saved photo will be removed from this phone without being analysed.",
+    "discardDraft": "Discard",
+    "draftsTitle": "Waiting to be analysed",
+    "draftsSyncing": "Sending saved photos…",
+    "draftsBody": "These photos are saved on this phone. They are sent automatically when you are online.",
+    "searchLabel": "Search scans",
+    "searchPlaceholder": "Search by plant or result",
+    "filterLabel": "Show",
+    "filters": {
+      "all": "All",
+      "healthy": "Healthy",
+      "possible_issue": "Possible issue",
+      "uncertain": "Uncertain",
+      "not_a_plant": "Not a plant",
+      "failed": "Failed"
+    },
+    "noMatches": "No scans match your search.",
+    "scanNow": "Scan a plant"
+  },
+  "plants": {
+    "openLabel": "Open plant: {{name}}",
+    "plantedOn": "Planted on {{date}}",
+    "name": "Plant name",
+    "namePlaceholder": "For example: Tomato bed 1",
+    "cropType": "Crop",
+    "species": "Variety",
+    "plantingDate": "Planting date",
+    "datePlaceholder": "YYYY-MM-DD",
+    "dateHint": "Optional. Year-month-day, for example 2026-06-15.",
+    "notes": "Notes",
+    "add": "Add plant",
+    "empty": "Add your crops or garden plants to keep their scans together.",
+    "emptyTitle": "No plants yet",
+    "deleteTitle": "Delete this plant?",
+    "deleteBody": "The plant will be deleted. Its scans stay in your history.",
+    "added": "Added",
+    "scanThis": "Scan this plant",
+    "edit": "Edit",
+    "addReminder": "Add reminder",
+    "scansTitle": "Scans of this plant",
+    "noScans": "No scans of this plant yet.",
+    "delete": "Delete plant"
+  },
+  "crops": {
+    "rice": "Rice",
+    "tomato": "Tomato",
+    "potato": "Potato",
+    "cotton": "Cotton",
+    "chili": "Chilli",
+    "maize": "Maize",
+    "wheat": "Wheat",
+    "mango": "Mango",
+    "banana": "Banana",
+    "groundnut": "Groundnut",
+    "sugarcane": "Sugarcane"
+  },
+  "diseaseCategories": {
+    "fungal": "Fungal",
+    "oomycete": "Water mould",
+    "bacterial": "Bacterial",
+    "viral": "Viral",
+    "pest": "Pest",
+    "nutrient": "Nutrient",
+    "environmental": "Environmental"
+  },
+  "diseases": {
+    "offlineCopy": "Showing the copy saved on this phone on {{date}}.",
+    "englishOnly": "Library entries are currently available in English only.",
+    "searchLabel": "Search the library",
+    "searchPlaceholder": "Search by name or symptom",
+    "cropFilter": "Crop",
+    "categoryFilter": "Type of problem",
+    "empty": "No entries match your search.",
+    "notFound": "This entry was not found.",
+    "category": "Type",
+    "crops": "Crops affected",
+    "symptoms": "Symptoms",
+    "prevention": "Prevention",
+    "management": "Management without chemicals",
+    "chemical": "Chemical control",
+    "chemicalCaution": "This is general information, not a recommendation. Rules and approved products differ by region. Ask a local agricultural officer and always follow the product label.",
+    "sources": "Sources to consult"
+  },
+  "result": {
+    "unknownPlant": "Plant not identified",
+    "statusHelp": {
+      "healthy": "No clear signs of a problem are visible in this photo.",
+      "possible_issue": "The photo shows signs that may point to a problem.",
+      "uncertain": "The photo was not clear enough for a useful assessment.",
+      "not_a_plant": "This photo does not appear to show a plant."
+    },
+    "imageQuality": {
+      "poor": "The photo quality is poor, so this assessment is less reliable. Try again in good light and from closer.",
+      "fair": "The photo quality is fair. A sharper, closer photo may give a better assessment."
+    },
+    "consultTitle": "Talk to an expert",
+    "consultBody": "This may need attention. Show the plant to a local agricultural officer or plant health expert.",
+    "uncertaintyTitle": "What is uncertain",
+    "symptomsTitle": "What is visible",
+    "issuesTitle": "Possible issues",
+    "severity": "Possible severity: {{level}}",
+    "severityLevels": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high"
+    },
+    "causesTitle": "Possible causes",
+    "notesTitle": "Good to know",
+    "careTitle": "Care suggestions",
+    "sourcesTitle": "Where to check",
+    "sourcesNote": "These are suggested places to confirm the information. They were not consulted for this result.",
+    "demoGone": "This demo result is no longer available.",
+    "scanAnother": "Scan another plant",
+    "processing": "This scan is still being analysed.",
+    "pendingTitle": "Scan in progress",
+    "retry": "Analyse again",
+    "share": "Share summary",
+    "delete": "Delete this scan"
+  },
+  "share": {
+    "heading": "Plant scan summary",
+    "plant": "Plant",
+    "assessment": "Assessment"
+  },
+  "feedback": {
+    "thanks": "Thank you. Your feedback was sent.",
+    "ratingLabel": "Rating",
+    "starLabel": "{{stars}} out of 5 stars",
+    "ratingRequired": "Choose a star rating first.",
+    "commentLabel": "Comment (optional)",
+    "commentPlaceholder": "What worked well, and what did not?",
+    "send": "Send feedback",
+    "scanTitle": "Was this result useful?",
+    "appTitle": "How is the app working for you?",
+    "appBody": "Your feedback helps us improve the app. Please do not include personal information."
+  },
+  "assistant": {
+    "disclaimer": "The assistant gives general educational information and can be wrong. It is not a diagnosis. Do not share personal information.",
+    "newChat": "New conversation",
+    "emptyTitle": "No conversations yet",
+    "emptyBody": "Ask a question about plant care, pests or diseases.",
+    "untitled": "Conversation",
+    "openLabel": "Open conversation: {{title}}",
+    "deleteLabel": "Delete conversation: {{title}}",
+    "deleteTitle": "Delete this conversation?",
+    "deleteBody": "The conversation and its messages will be permanently deleted.",
+    "deleteAll": "Delete all conversations",
+    "deleteAllTitle": "Delete all conversations?",
+    "deleteAllBody": "Every conversation and message will be permanently deleted.",
+    "intro": "Ask a question about plant care, for example: Why are my tomato leaves curling?",
+    "thinking": "The assistant is writing…",
+    "you": "You",
+    "assistant": "Assistant",
+    "inputLabel": "Your question",
+    "placeholder": "Type your question",
+    "send": "Send"
+  },
+  "reminders": {
+    "add": "Add reminder",
+    "save": "Save reminder",
+    "localNote": "Reminders ring only on this phone. They do not move to another phone and are removed when you sign out.",
+    "emptyTitle": "No reminders yet",
+    "emptyBody": "Add a reminder to inspect, water or re-scan a plant.",
+    "deleteLabel": "Delete reminder: {{title}}",
+    "deleteTitle": "Delete this reminder?",
+    "deleteBody": "The reminder will be removed and will no longer ring.",
+    "deniedTitle": "Notifications are off",
+    "deniedBody": "Allow notifications for AgriVision AI in your phone settings to receive reminders.",
+    "disabledInApp": "Notifications are turned off in the app settings. Turn them on to use reminders.",
+    "everyDayAt": "Every day at {{time}}",
+    "everyWeekAt": "Every {{day}} at {{time}}",
+    "firstAt": "First reminder: {{when}}",
+    "forPlant": "Plant: {{name}}",
+    "notOnDevice": "Not active on this phone. Delete it and add it again to be reminded here.",
+    "past": "This reminder has passed.",
+    "kindLabel": "Remind me to",
+    "kinds": {
+      "inspect": {
+        "title": "Inspect the plant",
+        "body": "Look at the leaves, stems and fruit for any changes."
+      },
+      "water": {
+        "title": "Water the plant",
+        "body": "Check the soil and water if it is dry."
+      },
+      "rescan": {
+        "title": "Scan again",
+        "body": "Take a new photo to see whether the plant has changed."
+      },
+      "care": {
+        "title": "Plant care",
+        "body": "Time for the care task you planned."
+      }
+    },
+    "plantLabel": "Plant (optional)",
+    "startLabel": "Start",
+    "start": {
+      "1": "Tomorrow",
+      "3": "In 3 days",
+      "7": "In 1 week"
+    },
+    "timeLabel": "Time of day",
+    "times": {
+      "7": "Morning (7:00)",
+      "12": "Midday (12:00)",
+      "18": "Evening (18:00)"
+    },
+    "repeatLabel": "Repeat",
+    "recurrence": {
+      "none": "Once",
+      "daily": "Every day",
+      "weekly": "Every week"
+    }
+  },
+  "profile": {
+    "version": "Version {{version}}",
+    "items": {
+      "editProfile": {
+        "title": "Edit profile",
+        "body": "Change the name shown in the app."
+      },
+      "reminders": {
+        "title": "Reminders",
+        "body": "Plan when to inspect or water."
+      },
+      "diseases": {
+        "title": "Disease library",
+        "body": "Read about common plant problems."
+      },
+      "assistant": {
+        "title": "Plant assistant",
+        "body": "Ask general plant care questions."
+      },
+      "settings": {
+        "title": "Settings",
+        "body": "Language, theme, notifications and account."
+      }
+    }
+  },
+  "settings": {
+    "language": "Language",
+    "theme": "Theme",
+    "themes": {
+      "system": "Same as phone",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "notifications": "Reminder notifications",
+    "notificationsBody": "Turning this off removes all reminders scheduled on this phone.",
+    "account": "Account",
+    "legal": "Legal and information",
+    "emailFixed": "Signed in as {{email}}. The email address cannot be changed here.",
+    "profileSaved": "Your profile was saved.",
+    "currentPassword": "Current password",
+    "signOut": "Sign out",
+    "signOutConfirm": "Photos waiting to be analysed and reminders on this phone will be removed. Your plants and scan history stay in your account.",
+    "deleteAccount": "Delete account",
+    "deleteAccountConfirm": "This permanently deletes your account, plants, scans, photos, conversations and reminders. This cannot be undone.",
+    "deleteAccountFinalTitle": "Delete this account permanently?",
+    "deleteAccountFinalBody": "This is the last step. Your account and everything in it will be removed, and you will be signed out."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "This screen does not exist.",
+    "home": "Go to home"
+  },
+  "legal": {
+    "privacy": {
+      "intro": "This policy explains what AgriVision AI does with your information. It is a draft and will be reviewed before public release.",
+      "s1Title": "What we collect",
+      "s1Body": "Your email address and the name you give. The plants you add. The plant photos you scan, your notes about them and the assessment results. Your questions to the plant assistant and its answers. Reminders and feedback you create.",
+      "s2Title": "How photos and questions are analysed",
+      "s2Body": "When you scan a plant or ask the assistant, your photo, notes or question are sent to our server and then to a third-party AI service (OpenAI or Google Gemini) that produces the answer. Do not include people, faces or personal documents in photos or messages.",
+      "s3Title": "Where information is kept",
+      "s3Body": "Account information, photos and results are stored with our hosting provider, Supabase. Photos are kept in private storage that only your account can open. On your phone the app keeps your sign-in, your settings, photos waiting to be sent and a saved copy of some information for offline use.",
+      "s4Title": "What we do not do",
+      "s4Body": "We do not sell your information. We do not show advertising. We do not ask for your location or your contacts.",
+      "s5Title": "Notifications",
+      "s5Body": "Reminders are scheduled on your phone only. You can turn them off in Settings or in your phone settings at any time.",
+      "s6Title": "Deleting your information",
+      "s6Body": "You can delete a single scan or conversation at any time. Delete account in Settings permanently removes your account, plants, scans, photos, conversations, reminders and feedback.",
+      "s7Title": "Questions",
+      "s7Body": "Use Send feedback in Settings to ask a question about your privacy."
+    },
+    "terms": {
+      "intro": "By using AgriVision AI you agree to these terms. They are a draft and will be reviewed before public release.",
+      "s1Title": "Educational use only",
+      "s1Body": "The app gives general educational guidance about plant health. It does not give a laboratory diagnosis or professional agricultural advice, and its assessments can be wrong.",
+      "s2Title": "Your decisions",
+      "s2Body": "You are responsible for decisions about your crops. Before applying any treatment, especially pesticides or other chemicals, consult a local agricultural officer or plant health expert and follow the product label and local rules.",
+      "s3Title": "Your account",
+      "s3Body": "Keep your password private. You are responsible for activity in your account. You can delete your account at any time in Settings.",
+      "s4Title": "Acceptable use",
+      "s4Body": "Upload only photos of plants that you are allowed to share. Do not upload photos of people or unlawful content, and do not try to misuse or disrupt the service.",
+      "s5Title": "Availability",
+      "s5Body": "The service may change, be interrupted or stop. Usage limits may apply to scans and assistant questions.",
+      "s6Title": "No warranty",
+      "s6Body": "The app is provided as it is, without any guarantee of accuracy or of results for your crop."
+    },
+    "about": {
+      "s1Title": "What the app does",
+      "s1Body": "AgriVision AI helps you look after plants. Photograph a plant to get an educational assessment of possible issues, keep a history for each plant, set reminders and read about common plant problems.",
+      "s2Title": "How assessments are made",
+      "s2Body": "An AI model looks at your photo and notes and describes what may be happening. It sees only one photo and can be wrong, so the app never shows a certainty score.",
+      "s3Title": "When to get help",
+      "s3Body": "If a problem is serious, spreading quickly or affecting your income, contact a local agricultural officer or plant health expert."
+    }
+  },
+  "shell": {
+    "errorTitle": "Something went wrong",
+    "errorBody": "This screen could not be shown. Please try again."
   }
 }
