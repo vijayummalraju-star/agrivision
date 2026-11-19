@@ -4,15 +4,18 @@ import { supabase } from '@/src/services/supabase';
 import { toEdgeFunctionError } from '@/src/services/functionErrors';
 import { useAuthStore } from '@/src/store/authStore';
 import type { Profile } from '@/src/types/database';
-import { hasAuthLinkParams, isRecoveryAuthLink, parseAuthLink } from '@/src/utils/authLinks';
+import { emailRedirectUrl, hasAuthLinkParams, isRecoveryAuthLink, parseAuthLink } from '@/src/utils/authLinks';
 
 /**
- * Deep link back into the app. In a development or store build this is
- * `agrivision://...`; in Expo Go it is an `exp://` address. Both must be listed
- * under Supabase → Authentication → URL Configuration → Redirect URLs.
+ * Deep link written into auth emails. `Linking.createURL` is `agrivision://`
+ * in a development or store build. In Expo Go it is often
+ * `exp://127.0.0.1:8081/--/...`, which Supabase rejects unless that exact
+ * address is allow-listed and which a phone cannot open. Loopback addresses
+ * are replaced with `agrivision://`; a non-loopback `exp://` URL is kept.
+ * List `agrivision://**` under Supabase → Authentication → URL Configuration.
  */
 function appLink(path: string): string {
-  return Linking.createURL(path);
+  return emailRedirectUrl(path, Linking.createURL(path));
 }
 
 export async function signInWithEmail(email: string, password: string) {

@@ -3,10 +3,15 @@ import { AuthPKCECodeVerifierMissingError } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import { router, useSegments } from 'expo-router';
 import { resetProcessedAuthLinks, useAuthLink } from '@/src/hooks/useAuthLink';
-import { createSessionFromLink } from '@/src/services/auth';
+import {
+  createSessionFromLink,
+  resendConfirmationEmail,
+  sendPasswordReset,
+  signUpWithEmail,
+} from '@/src/services/auth';
 import { supabase } from '@/src/services/supabase';
 import { useAuthStore } from '@/src/store/authStore';
-import { hasAuthLinkParams, isRecoveryAuthLink, parseAuthLink } from '@/src/utils/authLinks';
+import { emailRedirectUrl, hasAuthLinkParams, isRecoveryAuthLink, parseAuthLink } from '@/src/utils/authLinks';
 
 jest.mock('expo-linking', () => ({
   ...jest.requireActual('expo-linking'),
@@ -75,6 +80,79 @@ describe('parseAuthLink', () => {
       code: undefined,
       type: 'signup',
     });
+  });
+});
+
+describe('emailRedirectUrl', () => {
+  it('replaces a loopback Expo Go or web URL with the app scheme', () => {
+    expect(emailRedirectUrl('/login', 'exp://127.0.0.1:8081/--/login')).toBe('agrivision://login');
+    expect(emailRedirectUrl('/login', 'exp://localhost:8081/--/login')).toBe('agrivision://login');
+    expect(emailRedirectUrl('/reset-password', 'exps://127.0.0.1:8081/--/reset-password')).toBe(
+      'agrivision://reset-password',
+    );
+    expect(emailRedirectUrl('/login', 'http://127.0.0.1:8081/login')).toBe('agrivision://login');
+    expect(emailRedirectUrl('/login', 'https://localhost:8081/login')).toBe('agrivision://login');
+    expect(emailRedirectUrl('/login', 'not a url')).toBe('agrivision://login');
+  });
+
+  it('keeps an Expo Go URL when the host is not loopback', () => {
+    const lan = 'exp://192.168.1.20:8081/--/login';
+    expect(emailRedirectUrl('/login', lan)).toBe(lan);
+    const emulatorHost = 'exp://10.0.2.2:8081/--/reset-password';
+    expect(emailRedirectUrl('/reset-password', emulatorHost)).toBe(emulatorHost);
+  });
+
+  it('keeps an agrivision URL from a development or store build', () => {
+    expect(emailRedirectUrl('/login', 'agrivision://login')).toBe('agrivision://login');
+    expect(emailRedirectUrl('/reset-password', 'agrivision://reset-password')).toBe(
+      'agrivision://reset-password',
+    );
+  });
+
+  it('sends agrivision:// in signup, resend, and password-reset when createURL is loopback', async () => {
+    const createSpy = jest.spyOn(Linking, 'createURL').mockImplementation((path) => {
+      const suffix = String(path).replace(/^\//, '');
+      return `exp://127.0.0.1:8081/--/${suffix}`;
+    });
+    const signUpSpy = jest.spyOn(supabase.auth, 'signUp').mockResolvedValue({
+      data: { user: null, session: null },
+      error: null,
+    });
+    const resendSpy = jest.spyOn(supabase.auth, 'resend').mockResolvedValue({
+      data: { user: null, session: null },
+      error: null,
+    });
+    const resetSpy = jest.spyOn(supabase.auth, 'resetPasswordForEmail').mockResolvedValue({
+      data: {},
+      error: null,
+    });
+
+    await signUpWithEmail('farmer@example.com', 'password12', 'Ada');
+    await resendConfirmationEmail('farmer@example.com');
+    await sendPasswordReset('farmer@example.com');
+
+    expect(signUpSpy).toHaveBeenCalledWith({
+      email: 'farmer@example.com',
+      password: 'password12',
+      options: {
+        data: { display_name: 'Ada' },
+        emailRedirectTo: 'agrivision://login',
+      },
+    });
+    expect(resendSpy).toHaveBeenCalledWith({
+      type: 'signup',
+      email: 'farmer@example.com',
+      options: { emailRedirectTo: 'agrivision://login' },
+    });
+    expect(resetSpy).toHaveBeenCalledWith('farmer@example.com', {
+      redirectTo: 'agrivision://reset-password',
+    });
+    expect(createSpy).toHaveBeenCalled();
+
+    createSpy.mockRestore();
+    signUpSpy.mockRestore();
+    resendSpy.mockRestore();
+    resetSpy.mockRestore();
   });
 });
 

@@ -56,6 +56,44 @@ export function hasAuthLinkParams(params: AuthLinkParams): boolean {
   return Boolean(params.code);
 }
 
+const APP_SCHEME = 'agrivision';
+
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '0.0.0.0';
+}
+
+function appSchemeRedirect(path: string): string {
+  return `${APP_SCHEME}://${path.replace(/^\/+/, '')}`;
+}
+
+/**
+ * Redirect written into confirmation, resend, and password-reset emails.
+ *
+ * `createdUrl` is `Linking.createURL(path)`. A development or store build
+ * already returns `agrivision://...`. Expo Go returns `exp://<host>:8081/--/...`.
+ * That form is kept only when the host is reachable from the device. Loopback
+ * hosts (`127.0.0.1`, `localhost`) are not on the Supabase allow list for this
+ * app and cannot be opened on a phone, so those emails use `agrivision://`.
+ */
+export function emailRedirectUrl(path: string, createdUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(createdUrl);
+  } catch {
+    return appSchemeRedirect(path);
+  }
+
+  const protocol = parsed.protocol.replace(/:$/, '').toLowerCase();
+  if (protocol === 'exp' || protocol === 'exps') {
+    if (parsed.hostname && !isLoopbackHost(parsed.hostname)) return createdUrl;
+    return appSchemeRedirect(path);
+  }
+
+  if (protocol === APP_SCHEME) return createdUrl;
+  return appSchemeRedirect(path);
+}
+
 /** True when a redirect link targets password recovery (`/reset-password` or `type=recovery`). */
 export function isRecoveryAuthLink(url: string | null | undefined): boolean {
   if (!url) return false;
