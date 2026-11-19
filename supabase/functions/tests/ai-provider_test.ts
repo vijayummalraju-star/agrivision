@@ -4,6 +4,7 @@ import {
   analyzePlantImage,
   buildAnalyzeJsonSchema,
   buildAnalyzeUserText,
+  completeChat,
   parseAnalyzeJson,
 } from "../_shared/aiProvider.ts";
 import { sniffImageMime } from "../_shared/image.ts";
@@ -28,6 +29,7 @@ const ENV_KEYS = [
   "AI_TIMEOUT_MS",
   "OPENAI_VISION_MODEL",
   "GEMINI_VISION_MODEL",
+  "AI_PROVIDER_RETRY_MS",
 ];
 
 type FetchStub = (url: string, init: RequestInit) => Promise<Response>;
@@ -212,6 +214,91 @@ Deno.test("Gemini sends the key in a header, never in the URL", async () => {
   );
 });
 
+Deno.test("Gemini chat keeps a space-only part so words are not glued", async () => {
+  await withEnv(
+    { AI_PROVIDER: "gemini", GEMINI_API_KEY: FAKE_KEY },
+    () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            candidates: [{
+              content: {
+                parts: [{ text: "Water" }, { text: " " }, { text: "early." }],
+              },
+            }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      ),
+    async () => {
+      const out = await completeChat({
+        systemInstruction: "test",
+        messages: [{ role: "user", content: "When?" }],
+      });
+      assertEquals(out.text, "Water early.");
+    },
+  );
+});
+
+Deno.test("Gemini analysis joins a JSON object that was split across parts", async () => {
+  const fixture = read("healthy.json");
+  const splitAt = fixture.indexOf(",");
+  await withEnv(
+    { AI_PROVIDER: "gemini", GEMINI_API_KEY: FAKE_KEY },
+    () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            candidates: [{
+              content: {
+                parts: [
+                  { text: fixture.slice(0, splitAt) },
+                  { text: fixture.slice(splitAt) },
+                ],
+              },
+            }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      ),
+    async () => {
+      const out = await analyzePlantImage(IMAGE);
+      assertEquals(out.result.assessmentStatus, "healthy");
+    },
+  );
+});
+
+Deno.test("Gemini chat keeps every answer part and skips thoughts", async () => {
+  await withEnv(
+    { AI_PROVIDER: "gemini", GEMINI_API_KEY: FAKE_KEY },
+    () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            candidates: [{
+              content: {
+                parts: [
+                  { text: "thinking", thought: true },
+                  { text: "Water in the morning. " },
+                  { text: "Avoid wet leaves at night." },
+                ],
+              },
+            }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      ),
+    async () => {
+      const out = await completeChat({
+        systemInstruction: "test",
+        messages: [{ role: "user", content: "When should I water?" }],
+      });
+      assertEquals(out.text, "Water in the morning. Avoid wet leaves at night.");
+      assertEquals(out.provider, "gemini");
+    },
+  );
+});
+
 Deno.test("Gemini skips a thought part and parses the JSON answer", async () => {
   const fixture = read("healthy.json");
   await withEnv(
@@ -260,12 +347,82 @@ Deno.test("provider 401 maps to AI_PROVIDER_NOT_CONFIGURED", async () => {
   );
 });
 
-Deno.test("provider 500 maps to AI_PROVIDER_ERROR", async () => {
+Deno.test("provider 500 maps to AI_PROVIDER_ERROR and is not retried", async () => {
   await withEnv(
     { AI_PROVIDER: "gemini", GEMINI_API_KEY: FAKE_KEY },
     () => Promise.resolve(new Response("boom", { status: 500 })),
-    async () => {
-      await expectAiError(analyzePlantImage(IMAGE), "AI_PROVIDER_ERROR");
+    async (calls) => {
+      const err = await expectAiError(analyzePlantImage(IMAGE), "AI_PROVIDER_ERROR");
+      assertEquals(calls.length, 1);
+      assertEquals(err.log.httpStatus, 500);
+      assertEquals(err.log.stage, "provider_http");
+    },
+  );
+});
+
+Deno.test("Gemini HTTP 503 is retried and a later success is kept", async () => {
+  const fixture = read("healthy.json");
+  let attempt = 0;
+  await withEnv(
+    { AI_PROVIDER: "gemini", GEMINI_API_KEY: FAKE_KEY, AI_PROVIDER_RETRY_MS: "0" },
+    () => {
+      attempt += 1;
+      if (attempt === 1) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 503,
+                message: "The model is overloaded. Please try again later.",
+                status: "UNAVAILABLE",
+              },
+            }),
+            { status: 503, headers: { "content-type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(geminiReply(fixture));
+    },
+    async (calls) => {
+      const out = await analyzePlantImage(IMAGE);
+      assertEquals(out.result.assessmentStatus, "healthy");
+      assertEquals(calls.length, 2);
+      assert(calls[0].url.includes("/models/gemini-3.5-flash-lite:generateContent"));
+      const body = JSON.parse(String(calls[0].init.body));
+      assertEquals(body.contents[0].parts[1].inline_data.mime_type, "image/jpeg");
+    },
+  );
+});
+
+Deno.test("exhausted Gemini 503 records status and redacts the provider body", async () => {
+  const plantedKey = "AIzaSyFAKEKEYFORTEST123456";
+  await withEnv(
+    { AI_PROVIDER: "gemini", GEMINI_API_KEY: FAKE_KEY, AI_PROVIDER_RETRY_MS: "0" },
+    () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 503,
+              message:
+                `The model is overloaded. Please try again later. ${plantedKey} owner@example.com`,
+              status: "UNAVAILABLE",
+            },
+          }),
+          { status: 503, headers: { "content-type": "application/json" } },
+        ),
+      ),
+    async (calls) => {
+      const err = await expectAiError(analyzePlantImage(IMAGE), "AI_PROVIDER_ERROR");
+      assertEquals(calls.length, 3);
+      assertEquals(err.log.httpStatus, 503);
+      assertEquals(err.log.category, "UNAVAILABLE");
+      assertEquals(err.log.stage, "provider_http");
+      assert(err.message.includes("returned 503"));
+      assert(err.message.includes("overloaded"));
+      assert(!err.message.includes(plantedKey));
+      assert(!err.message.includes("owner@example.com"));
+      assert(!err.message.includes(FAKE_KEY));
     },
   );
 });

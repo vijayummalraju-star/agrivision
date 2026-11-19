@@ -30,6 +30,8 @@ export const APP_CONFIG = {
   scanTimeoutMs: 90_000,
   historyPageSize: 15,
   offlineQueueKey: '@agrivision/offline_queue',
+  /** How long to wait before sending offline drafts again after a temporary failure. */
+  offlineRetryMs: 30_000,
   onboardingKey: '@agrivision/onboarding_done',
 } as const;
 

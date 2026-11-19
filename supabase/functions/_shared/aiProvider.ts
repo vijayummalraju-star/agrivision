@@ -40,14 +40,43 @@ type GeminiGenerateResponse = {
   candidates?: { content?: { parts?: GeminiPart[] } }[];
 };
 
-/** Answer text only. Thought parts are reasoning, not the JSON or chat reply. */
-function geminiAnswerText(data: GeminiGenerateResponse): string | undefined {
+/**
+ * Non-thought text parts. Thought parts are reasoning, not the reply.
+ * `keepSpacing` retains a part that is only a space, so chat words are not glued.
+ * Analysis drops blank parts so the last part is the JSON, not whitespace.
+ */
+function geminiTextParts(data: GeminiGenerateResponse, keepSpacing: boolean): string[] {
   const parts = data.candidates?.[0]?.content?.parts ?? [];
-  const texts = parts
+  return parts
     .filter((part) => part.thought !== true && typeof part.text === "string")
     .map((part) => part.text ?? "")
-    .filter((text) => text.trim() !== "");
-  return texts.at(-1);
+    .filter((text) => (keepSpacing ? text.length > 0 : text.trim() !== ""));
+}
+
+/**
+ * Prefer the last part (a preamble must not be glued onto JSON). If the model
+ * split one JSON object across parts, join them and parse that instead.
+ */
+function parseGeminiAnalysis(data: GeminiGenerateResponse): AnalyzePlantResponse {
+  const parts = geminiTextParts(data, false);
+  const last = parts.at(-1);
+  try {
+    return parseAnalyzeJson(last);
+  } catch (first) {
+    const joined = parts.join("");
+    if (parts.length < 2 || joined.trim() === (last ?? "").trim()) throw first;
+    try {
+      return parseAnalyzeJson(joined);
+    } catch {
+      throw first;
+    }
+  }
+}
+
+function geminiChatText(data: GeminiGenerateResponse): string | undefined {
+  const texts = geminiTextParts(data, true);
+  if (texts.length === 0) return undefined;
+  return texts.join("");
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -82,8 +111,64 @@ function timeoutMs(): number {
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_TIMEOUT_MS;
 }
 
-/** fetch with a hard timeout; maps transport/HTTP failures to AiProviderError. */
-async function providerFetch(
+/**
+ * Gemini 503 is UNAVAILABLE (model overloaded), not a bad key or quota.
+ * Google documents it as retryable. Other statuses fail on the first response.
+ */
+const TRANSIENT_HTTP_STATUS = new Set([503]);
+const MAX_PROVIDER_ATTEMPTS = 3;
+
+function providerRetryDelayMs(attemptIndex: number): number {
+  const override = Deno.env.get("AI_PROVIDER_RETRY_MS")?.trim();
+  if (override) {
+    const parsed = Number(override);
+    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+  }
+  const base = attemptIndex === 0 ? 300 : 900;
+  return base + Math.floor(Math.random() * 150);
+}
+
+/** Drops keys, tokens, emails, and long encoded blobs from a provider message. */
+function sanitizeProviderText(raw: string): string {
+  return raw
+    .replace(/AIza[0-9A-Za-z_-]{8,}/g, "[redacted]")
+    .replace(/\bsk-[A-Za-z0-9]{8,}/g, "[redacted]")
+    .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[redacted]")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
+    .replace(/[A-Za-z0-9+/]{60,}={0,2}/g, "[redacted]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 160);
+}
+
+async function readProviderFailure(
+  res: Response,
+): Promise<{ category: string; reason: string }> {
+  let text = "";
+  try {
+    text = (await res.text()).slice(0, 1000);
+  } catch {
+    text = "";
+  }
+  let category = `HTTP_${res.status}`;
+  let reason = "";
+  try {
+    const parsed = JSON.parse(text) as { error?: { status?: unknown; message?: unknown } };
+    const error = parsed.error;
+    if (error && typeof error === "object") {
+      if (typeof error.status === "string" && /^[A-Z_]{1,40}$/.test(error.status)) {
+        category = error.status;
+      }
+      if (typeof error.message === "string") reason = error.message;
+    }
+  } catch {
+    reason = text;
+  }
+  return { category, reason: sanitizeProviderText(reason) };
+}
+
+/** One provider call. Maps transport and HTTP failures to AiProviderError. */
+async function providerFetchOnce(
   label: string,
   url: string,
   init: RequestInit,
@@ -94,9 +179,15 @@ async function providerFetch(
   } catch (err) {
     const name = (err as Error)?.name;
     if (name === "TimeoutError" || name === "AbortError") {
-      throw new AiProviderError("AI_TIMEOUT", `${label} request timed out`);
+      throw new AiProviderError("AI_TIMEOUT", `${label} request timed out`, undefined, {
+        category: "TIMEOUT",
+        stage: "provider_request",
+      });
     }
-    throw new AiProviderError("AI_PROVIDER_ERROR", `${label} request failed`);
+    throw new AiProviderError("AI_PROVIDER_ERROR", `${label} request failed`, undefined, {
+      category: "TRANSPORT",
+      stage: "provider_request",
+    });
   }
 
   if (res.status === 429) {
@@ -106,6 +197,7 @@ async function providerFetch(
       "AI_PROVIDER_RATE_LIMITED",
       `${label} rate limited`,
       Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 30,
+      { httpStatus: 429, category: "HTTP_429", stage: "provider_http" },
     );
   }
   if (res.status === 401 || res.status === 403) {
@@ -113,18 +205,59 @@ async function providerFetch(
     throw new AiProviderError(
       "AI_PROVIDER_NOT_CONFIGURED",
       `${label} rejected the API key (${res.status})`,
+      undefined,
+      { httpStatus: res.status, category: `HTTP_${res.status}`, stage: "provider_http" },
     );
   }
   if (!res.ok) {
-    await res.body?.cancel();
-    throw new AiProviderError("AI_PROVIDER_ERROR", `${label} returned ${res.status}`);
+    const failure = await readProviderFailure(res);
+    const suffix = failure.reason ? `: ${failure.reason}` : "";
+    throw new AiProviderError(
+      "AI_PROVIDER_ERROR",
+      `${label} returned ${res.status}${suffix}`,
+      undefined,
+      { httpStatus: res.status, category: failure.category, stage: "provider_http" },
+    );
   }
 
   try {
     return await res.json();
   } catch {
-    throw new AiProviderError("AI_INVALID_RESPONSE", `${label} returned non-JSON body`);
+    throw new AiProviderError("AI_INVALID_RESPONSE", `${label} returned non-JSON body`, undefined, {
+      httpStatus: res.status,
+      category: "INVALID_BODY",
+      stage: "provider_response",
+    });
   }
+}
+
+/** fetch with a hard timeout. Retries only a transient HTTP 503. */
+async function providerFetch(
+  label: string,
+  url: string,
+  init: RequestInit,
+): Promise<unknown> {
+  let last: AiProviderError | undefined;
+  for (let attempt = 0; attempt < MAX_PROVIDER_ATTEMPTS; attempt++) {
+    try {
+      return await providerFetchOnce(label, url, init);
+    } catch (err) {
+      if (!(err instanceof AiProviderError)) throw err;
+      last = err;
+      const status = err.log.httpStatus;
+      const retry = status !== undefined &&
+        TRANSIENT_HTTP_STATUS.has(status) &&
+        attempt < MAX_PROVIDER_ATTEMPTS - 1;
+      if (!retry) throw err;
+      const delay = providerRetryDelayMs(attempt);
+      if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  throw last ??
+    new AiProviderError("AI_PROVIDER_ERROR", `${label} request failed`, undefined, {
+      category: "TRANSPORT",
+      stage: "provider_request",
+    });
 }
 
 const ANALYZE_KEYS = [
@@ -315,7 +448,7 @@ ${JSON.stringify(buildAnalyzeJsonSchema())}`;
     }),
   }) as GeminiGenerateResponse;
 
-  return parseAnalyzeJson(geminiAnswerText(data));
+  return parseGeminiAnalysis(data);
 }
 
 export async function analyzePlantImage(
@@ -373,7 +506,7 @@ async function chatWithGemini(input: ChatCompletionInput, model: string): Promis
     }),
   }) as GeminiGenerateResponse;
 
-  const text = geminiAnswerText(data)?.trim();
+  const text = geminiChatText(data)?.trim();
   if (!text) throw new AiProviderError("AI_INVALID_RESPONSE", "Empty chat response");
   return text;
 }

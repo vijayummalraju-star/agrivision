@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { router } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
@@ -42,6 +42,7 @@ export default function PreviewScreen() {
   const [pendingAction, setPendingAction] = useState<'analyze' | 'draft' | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const actionLock = useRef<'analyze' | 'draft' | null>(null);
+  const actionGeneration = useRef(0);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -50,6 +51,18 @@ export default function PreviewScreen() {
       mounted.current = false;
     };
   }, []);
+
+  // Leaving this screen (back, or the analysis screen covering it) cancels a
+  // tap that has not navigated yet and unlocks the buttons for the return.
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        actionGeneration.current += 1;
+        actionLock.current = null;
+        setPendingAction(null);
+      };
+    }, []),
+  );
 
   const uri = session.pendingUri;
   if (!uri) return session.holdRoute ? null : <ReturnToScanTab />;
@@ -86,15 +99,19 @@ export default function PreviewScreen() {
   const analyze = async () => {
     if (actionLock.current) return;
     actionLock.current = 'analyze';
+    const generation = actionGeneration.current;
     setPendingAction('analyze');
     setErrorKey(null);
     try {
-      if (!(await confirmConsent()) || !mounted.current) {
+      const agreedToSend = await confirmConsent();
+      if (actionGeneration.current !== generation) return;
+      if (!agreedToSend || !mounted.current) {
         releaseAction();
         return;
       }
       pushOnce('/scan/analyzing');
     } catch (error) {
+      if (actionGeneration.current !== generation) return;
       if (mounted.current) setErrorKey(errorMessageKey(error, 'errors.scanFailed'));
       releaseAction();
     }
@@ -103,10 +120,13 @@ export default function PreviewScreen() {
   const saveDraft = async () => {
     if (actionLock.current || !userId) return;
     actionLock.current = 'draft';
+    const generation = actionGeneration.current;
     setPendingAction('draft');
     setErrorKey(null);
     try {
-      if (!(await confirmConsent()) || !mounted.current) {
+      const agreedToSend = await confirmConsent();
+      if (actionGeneration.current !== generation) return;
+      if (!agreedToSend || !mounted.current) {
         releaseAction();
         return;
       }
@@ -123,11 +143,13 @@ export default function PreviewScreen() {
         cropType: session.cropType ?? undefined,
       });
       await useOfflineStore.getState().refreshQueue(userId);
+      if (actionGeneration.current !== generation || !mounted.current) return;
       session.finishAndLeave();
       // Close the scan screens and show the draft in History.
       router.dismissAll();
       router.navigate('/(tabs)/history');
     } catch (error) {
+      if (actionGeneration.current !== generation) return;
       if (mounted.current) setErrorKey(errorMessageKey(error, 'errors.draftFailed'));
       releaseAction();
     }
