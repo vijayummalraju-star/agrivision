@@ -11,7 +11,8 @@ import { emailRedirectUrl, hasAuthLinkParams, isRecoveryAuthLink, parseAuthLink 
  * in a development or store build. In Expo Go it is often
  * `exp://127.0.0.1:8081/--/...`, which Supabase rejects unless that exact
  * address is allow-listed and which a phone cannot open. Loopback addresses
- * are replaced with `agrivision://`; a non-loopback `exp://` URL is kept.
+ * are replaced with `agrivision://`. A non-loopback `exp://` URL and a
+ * non-loopback `http(s)://` URL (web or a universal link) are kept.
  * List `agrivision://**` under Supabase → Authentication → URL Configuration.
  */
 function appLink(path: string): string {

@@ -264,13 +264,14 @@ Deno.test("scanId with a different storagePath returns 409 SCAN_PATH_MISMATCH", 
 });
 
 Deno.test("missing image returns 404 IMAGE_NOT_FOUND without creating a scan", async () => {
-  const { handle, store, aiCalls } = setup();
+  const { handle, store, aiCalls, rateLimitCalls } = setup();
   const { status, body } = await read(
     await handle(post({ storagePath: `${USER_A}/missing.jpg` })),
   );
   assertEquals([status, body.code], [404, "IMAGE_NOT_FOUND"]);
   assertEquals(store.scans.size, 0);
   assertEquals(aiCalls.length, 0);
+  assertEquals(rateLimitCalls.length, 0);
 });
 
 // ---------------------------------------------------------------------------
@@ -278,12 +279,13 @@ Deno.test("missing image returns 404 IMAGE_NOT_FOUND without creating a scan", a
 // ---------------------------------------------------------------------------
 
 Deno.test("rate limited user gets 429 RATE_LIMITED with Retry-After", async () => {
-  const { handle, aiCalls } = setup({ rateLimited: true });
+  const { handle, aiCalls, store } = setup({ rateLimited: true });
   const res = await handle(post({ storagePath: PATH_A }));
   assertEquals(res.headers.get("Retry-After"), "3600");
   const { status, body } = await read(res);
   assertEquals([status, body.code], [429, "RATE_LIMITED"]);
   assertEquals(aiCalls.length, 0);
+  assertEquals(store.scans.size, 0);
 });
 
 Deno.test("prompt injection in symptom notes returns 400 PROMPT_REJECTED", async () => {
@@ -323,13 +325,14 @@ Deno.test("successful analysis saves result and completes scan", async () => {
 });
 
 Deno.test("repeating the same request is idempotent (no second AI call)", async () => {
-  const { handle, store, aiCalls } = setup();
+  const { handle, store, aiCalls, rateLimitCalls } = setup();
   const first = await read(await handle(post({ storagePath: PATH_A })));
   const second = await read(await handle(post({ storagePath: PATH_A })));
   const third = await read(
     await handle(post({ storagePath: PATH_A, scanId: first.body.scanId })),
   );
   assertEquals(aiCalls.length, 1);
+  assertEquals(rateLimitCalls.length, 1);
   assertEquals(store.scans.size, 1);
   for (const r of [second, third]) {
     assertEquals(r.status, 200);
@@ -340,7 +343,7 @@ Deno.test("repeating the same request is idempotent (no second AI call)", async 
 });
 
 Deno.test("a cached result drops fields outside the analysis contract", async () => {
-  const { handle, aiCalls, store } = setup();
+  const { handle, aiCalls, rateLimitCalls, store } = setup();
   const scan = store.addScan({ userId: USER_A, storagePath: PATH_A, status: "completed" });
   store.results.set(scan.id, {
     analysis: { ...ANALYSIS, confidence: "93%" } as AnalyzePlantResponse,
@@ -353,6 +356,23 @@ Deno.test("a cached result drops fields outside the analysis contract", async ()
   assertEquals(body.analysis, ANALYSIS);
   assertEquals("confidence" in (body.analysis as object), false);
   assertEquals(aiCalls.length, 0);
+  assertEquals(rateLimitCalls.length, 0);
+});
+
+Deno.test("a cached result is returned when the user is already over the rate limit", async () => {
+  const { handle, store, aiCalls, rateLimitCalls } = setup({ rateLimited: true });
+  const scan = store.addScan({ userId: USER_A, storagePath: PATH_A, status: "completed" });
+  store.results.set(scan.id, {
+    analysis: ANALYSIS,
+    provider: "openai",
+    model: "test-model",
+  });
+  const { status, body } = await read(await handle(post({ storagePath: PATH_A })));
+  assertEquals(status, 200);
+  assertEquals(body.cached, true);
+  assertEquals(body.scanId, scan.id);
+  assertEquals(aiCalls.length, 0);
+  assertEquals(rateLimitCalls.length, 0);
 });
 
 Deno.test("a cached result that fails the contract is analyzed again", async () => {
@@ -371,13 +391,14 @@ Deno.test("a cached result that fails the contract is analyzed again", async () 
 });
 
 Deno.test("a scan already processing returns 409 SCAN_IN_PROGRESS", async () => {
-  const { handle, store, aiCalls } = setup();
+  const { handle, store, aiCalls, rateLimitCalls } = setup();
   store.addScan({ userId: USER_A, storagePath: PATH_A, status: "processing" });
   const res = await handle(post({ storagePath: PATH_A }));
   assertEquals(res.headers.get("Retry-After"), "10");
   const { status, body } = await read(res);
   assertEquals([status, body.code], [409, "SCAN_IN_PROGRESS"]);
   assertEquals(aiCalls.length, 0);
+  assertEquals(rateLimitCalls.length, 0);
 });
 
 Deno.test("a stale processing scan can be retried", async () => {
@@ -483,12 +504,13 @@ Deno.test("unexpected errors do not leak internals", async () => {
 // ---------------------------------------------------------------------------
 
 Deno.test("a file that is not an image returns 400 INVALID_IMAGE without creating a scan", async () => {
-  const { handle, store, aiCalls } = setup();
+  const { handle, store, aiCalls, rateLimitCalls } = setup();
   store.images.set(PATH_A, { bytes: new TextEncoder().encode("%PDF-1.7 not a photo"), type: "image/jpeg" });
   const { status, body } = await read(await handle(post({ storagePath: PATH_A })));
   assertEquals([status, body.code], [400, "INVALID_IMAGE"]);
   assertEquals(store.scans.size, 0);
   assertEquals(aiCalls.length, 0);
+  assertEquals(rateLimitCalls.length, 0);
 });
 
 Deno.test("the image type comes from the file bytes, not from the request", async () => {
@@ -546,13 +568,14 @@ Deno.test("an unsupported language returns 400 INVALID_REQUEST", async () => {
 });
 
 Deno.test("linking a scan to another user's plant returns 404 PLANT_NOT_FOUND", async () => {
-  const { handle, store, aiCalls } = setup();
+  const { handle, store, aiCalls, rateLimitCalls } = setup();
   const plantOfB = crypto.randomUUID();
   store.plants.set(plantOfB, USER_B);
   const { status, body } = await read(await handle(post({ storagePath: PATH_A, plantId: plantOfB })));
   assertEquals([status, body.code], [404, "PLANT_NOT_FOUND"]);
   assertEquals(store.scans.size, 0);
   assertEquals(aiCalls.length, 0);
+  assertEquals(rateLimitCalls.length, 0);
 });
 
 Deno.test("linking a scan to the user's own plant succeeds", async () => {

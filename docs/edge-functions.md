@@ -99,7 +99,7 @@ messages; clients can read them but cannot insert, update or delete `chat_messag
 | `AI_PROVIDER` | `openai` (default) or `gemini` |
 | `OPENAI_API_KEY` / `GEMINI_API_KEY` | Provider key |
 | `OPENAI_VISION_MODEL`, `OPENAI_CHAT_MODEL` | Default `gpt-4o-mini` |
-| `GEMINI_VISION_MODEL`, `GEMINI_CHAT_MODEL` | Default `gemini-2.5-flash` (model names change — check Google AI Studio) |
+| `GEMINI_VISION_MODEL`, `GEMINI_CHAT_MODEL` | Default `gemini-3.5-flash-lite` (model names change — check Google AI Studio) |
 | `AI_TIMEOUT_MS` | Provider timeout, default 45000 |
 | `RATE_LIMIT_ANALYZE_PLANT`, `RATE_LIMIT_AGRICULTURAL_ASSISTANT`, `RATE_LIMIT_DELETE_SCAN` | Per-hour limits (defaults 30 / 60 / 100) |
 
