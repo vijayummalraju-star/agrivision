@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { APP_CONFIG } from '@/src/constants/config';
 import { useLocale } from '@/src/hooks/useLocale';
 import { useNetwork } from '@/src/hooks/useNetwork';
@@ -24,7 +24,17 @@ export function useOfflineSync(enabled = true) {
   const locale = useLocale();
   const userId = useAuthStore((s) => s.user?.id);
   const queueLength = useOfflineStore((s) => s.queue.length);
+  const [retryNonce, setRetryNonce] = useState(0);
   const running = useRef(false);
+  const retryLater = useRef(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (userId) void useOfflineStore.getState().refreshQueue(userId);
@@ -36,8 +46,11 @@ export function useOfflineSync(enabled = true) {
     if (!enabled || !isConnected || !userId || queueLength === 0) return;
     if (APP_CONFIG.demoMode || running.current) return;
 
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
     const sync = async () => {
       running.current = true;
+      retryLater.current = false;
       const offline = useOfflineStore.getState();
       offline.setSyncing(true);
       let uploaded = 0;
@@ -90,6 +103,7 @@ export function useOfflineSync(enabled = true) {
                 } else if (second === 'stop-retrying') {
                   await hold(item.id, again);
                 } else {
+                  retryLater.current = true;
                   break;
                 }
               }
@@ -107,6 +121,8 @@ export function useOfflineSync(enabled = true) {
               continue;
             }
             // Network, rate limit, or a temporary server problem: try again later.
+            // Stop this pass so the rest of the queue is not sent into the same failure.
+            retryLater.current = true;
             break;
           }
         }
@@ -119,11 +135,26 @@ export function useOfflineSync(enabled = true) {
         }
         offline.setSyncing(false);
         running.current = false;
+        if (mounted.current && retryLater.current) {
+          // A connection that stays up does not change the effect inputs, so
+          // without this timer a rate limit or a dropped request waits forever.
+          retryTimer = setTimeout(() => {
+            retryTimer = null;
+            if (mounted.current) setRetryNonce((nonce) => nonce + 1);
+          }, APP_CONFIG.offlineRetryMs);
+        }
       }
     };
 
     void sync();
+    return () => {
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    };
     // queueLength is read only to start a pass when the first draft appears.
+    // retryNonce starts the next pass after a temporary failure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, isConnected, userId, locale, queueLength === 0]);
+  }, [enabled, isConnected, userId, locale, queueLength === 0, retryNonce]);
 }

@@ -97,6 +97,11 @@ export function createSupabaseScanStore(getAdmin: () => SupabaseClient): ScanSto
       return toRecord(data as ScanRow);
     },
 
+    async removeScan(id) {
+      const { error } = await admin.from("scans").delete().eq("id", id);
+      if (error) console.error("removeScan", describeError(error));
+    },
+
     async markProcessing(id) {
       const { error } = await admin
         .from("scans")

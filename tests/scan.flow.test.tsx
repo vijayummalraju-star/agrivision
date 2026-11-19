@@ -12,6 +12,7 @@ import { openScanTab } from '@/src/components/scan/openScanTab';
 import { PhotoButtons } from '@/src/components/scan/PhotoButtons';
 import { resetPendingPhotoRecovery, usePhotoPicker } from '@/src/hooks/usePhotoPicker';
 import { analyzePlantFromImage } from '@/src/services/scans';
+import { ScanCancelledError } from '@/src/utils/errors';
 import { useAuthStore } from '@/src/store/authStore';
 import { useOfflineStore } from '@/src/store/offlineStore';
 import { useScanSessionStore } from '@/src/store/scanSessionStore';
@@ -48,19 +49,40 @@ jest.mock('@/src/components/ui/Screen', () => {
   };
 });
 
-jest.mock('expo-router', () => ({
-  router: {
-    push: jest.fn(),
-    back: jest.fn(),
-    replace: jest.fn(),
-    navigate: jest.fn(),
-    dismissAll: jest.fn(),
-    canDismiss: jest.fn(() => true),
-    canGoBack: jest.fn(() => true),
-  },
-  useNavigation: () => ({ setOptions: jest.fn() }),
-  Redirect: () => null,
-  useLocalSearchParams: () => ({}),
+jest.mock('expo-router', () => {
+  return {
+    router: {
+      push: jest.fn(),
+      back: jest.fn(),
+      replace: jest.fn(),
+      navigate: jest.fn(),
+      dismissAll: jest.fn(),
+      canDismiss: jest.fn(() => true),
+      canGoBack: jest.fn(() => true),
+    },
+    useNavigation: () => ({ setOptions: jest.fn() }),
+    Redirect: () => null,
+    useLocalSearchParams: () => ({}),
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      const bucket = globalThis as {
+        __agriPreviewEffect?: () => void | (() => void);
+        __agriPreviewLeave?: () => void;
+      };
+      bucket.__agriPreviewEffect = effect;
+      bucket.__agriPreviewLeave = () => {
+        const cleanup = bucket.__agriPreviewEffect?.();
+        if (typeof cleanup === 'function') cleanup();
+      };
+    },
+  };
+});
+
+jest.mock('@/src/hooks/useAiConsent', () => ({
+  useAiConsent: () =>
+    (globalThis as { __agriConsent?: { hasConsent: boolean; grant: () => Promise<void> } }).__agriConsent ?? {
+      hasConsent: true,
+      grant: async () => undefined,
+    },
 }));
 
 jest.mock('expo-image-picker', () => ({
@@ -136,6 +158,10 @@ describe('scan flow', () => {
     useOfflineStore.getState().reset();
     backHandlers.length = 0;
     jest.clearAllMocks();
+    (globalThis as { __agriConsent?: { hasConsent: boolean; grant: () => Promise<void> } }).__agriConsent = {
+      hasConsent: true,
+      grant: async () => undefined,
+    };
     jest.mocked(router.canDismiss).mockReturnValue(true);
     jest.mocked(router.canGoBack).mockReturnValue(true);
     jest.mocked(ImagePicker.getPendingResultAsync).mockResolvedValue(null);
@@ -234,6 +260,27 @@ describe('scan flow', () => {
     expect(router.push).toHaveBeenCalledWith('/scan/analyzing', { dangerouslySingular: true });
   });
 
+  it('lets Analyse be pressed again after returning from the analysis screen', async () => {
+    useAuthStore.getState().setProfile({ ai_consent_at: '2020-01-01T00:00:00.000Z' } as Profile);
+    useScanSessionStore.getState().setPending({ uri: 'file://leaf.jpg', width: 1000, height: 2000 });
+
+    await render(<PreviewScreen />);
+    const button = screen.getByRole('button', { name: en.scan.analyze });
+    await act(async () => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+    expect(router.push).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      (globalThis as { __agriPreviewLeave?: () => void }).__agriPreviewLeave?.();
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: en.scan.analyze }));
+    });
+    expect(router.push).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps history search above waiting drafts', async () => {
     useOfflineStore.setState({
       queue: [
@@ -268,9 +315,6 @@ describe('scan flow', () => {
       (_params, options) =>
         new Promise((_resolve, reject) => {
           options?.signal?.addEventListener('abort', () => {
-            const { ScanCancelledError } = jest.requireActual<typeof import('@/src/utils/errors')>(
-              '@/src/utils/errors',
-            );
             reject(new ScanCancelledError());
           });
         }),
