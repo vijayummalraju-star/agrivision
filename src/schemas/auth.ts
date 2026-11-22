@@ -57,6 +57,8 @@ export const profileSchema = z.object({
   displayName: z.string().trim().min(2, 'validation.nameShort').max(80, 'validation.nameLong'),
 });
 
+export const changeEmailSchema = z.object({ email });
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
@@ -64,3 +66,4 @@ export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 export type ProfileInput = z.infer<typeof profileSchema>;
+export type ChangeEmailInput = z.infer<typeof changeEmailSchema>;

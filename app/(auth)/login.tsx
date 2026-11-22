@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AuthForm, type AuthFormHandle } from '@/src/components/auth/AuthForm';
+import { GoogleSignInButton } from '@/src/components/auth/GoogleSignInButton';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
 import { Button } from '@/src/components/ui/Button';
 import { LinkText } from '@/src/components/ui/LinkText';
@@ -78,6 +79,11 @@ export default function LoginScreen() {
           }
         />
       ) : null}
+
+      <GoogleSignInButton />
+      <Text secondary variant="bodySmall">
+        {t('auth.emailDivider')}
+      </Text>
 
       <AuthForm
         ref={formRef}

@@ -159,8 +159,45 @@ describe('Data API least privilege (PGlite)', () => {
       expect(res.affectedRows).toBe(1);
     });
 
+    it('lets a user store an avatar path in their own folder', async () => {
+      const res = await as(db, asA, `UPDATE public.profiles SET avatar_url = $2 WHERE id = $1`, [
+        USER_A,
+        `${USER_A}/1700000000_avatar.jpg`,
+      ]);
+      expect(res.affectedRows).toBe(1);
+    });
+
+    it('rejects an external avatar URL or another user path', async () => {
+      await expect(
+        as(db, asA, `UPDATE public.profiles SET avatar_url = $2 WHERE id = $1`, [
+          USER_A,
+          'https://example.test/a.png',
+        ]),
+      ).rejects.toThrow(/profiles_avatar_path/);
+      await expect(
+        as(db, asA, `UPDATE public.profiles SET avatar_url = $2 WHERE id = $1`, [
+          USER_A,
+          `${USER_B}/avatar.jpg`,
+        ]),
+      ).rejects.toThrow(/profiles_avatar_path/);
+    });
+
+    it('grants update on avatar_url and no other profile columns', async () => {
+      const { rows } = await db.query<{ col: string }>(
+        `SELECT column_name AS col
+         FROM information_schema.column_privileges
+         WHERE table_schema = 'public' AND table_name = 'profiles'
+           AND grantee = 'authenticated' AND privilege_type = 'UPDATE'`,
+      );
+      expect([...new Set(rows.map((row) => row.col))].sort()).toEqual([
+        'ai_consent_at',
+        'avatar_url',
+        'display_name',
+        'locale',
+      ]);
+    });
+
     it.each([
-      ['avatar_url', `UPDATE public.profiles SET avatar_url = 'https://example.test/a.png' WHERE id = $1`],
       ['created_at', `UPDATE public.profiles SET created_at = now() - interval '1 year' WHERE id = $1`],
       ['id', 'UPDATE public.profiles SET id = gen_random_uuid() WHERE id = $1'],
     ])('does not let a user change %s', async (_column, sql) => {

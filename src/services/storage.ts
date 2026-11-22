@@ -34,11 +34,10 @@ export async function removePlantImage(storagePath: string): Promise<void> {
 export async function getSignedImageUrl(
   storagePath: string,
   expiresIn: number = APP_CONFIG.signedUrlSeconds,
+  bucket: string = APP_CONFIG.storageBucket,
 ): Promise<string | null> {
   if (!storagePath || storagePath.startsWith('redacted/')) return null;
-  const { data, error } = await supabase.storage
-    .from(APP_CONFIG.storageBucket)
-    .createSignedUrl(storagePath, expiresIn);
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(storagePath, expiresIn);
   if (error) return null;
   return data.signedUrl;
 }

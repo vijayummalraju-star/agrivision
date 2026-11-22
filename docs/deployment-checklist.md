@@ -121,7 +121,7 @@ To return to demo mode, delete or rename `.env.local`.
    EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
    ```
    Never copy the `service_role` / secret key into the app or `.env`.
-7. Dashboard → **Advisors → Security Advisor**: should show no SECURITY DEFINER / RLS warnings for our tables. Offline catalog checks (`npm run test:db`, `tests/db/security.hardening.test.ts`) verify RLS on every `public` table, zero `anon` table/sequence privileges, `profiles` column-level `UPDATE (display_name, locale, ai_consent_at)`, `SECURITY DEFINER` execute revocations, and fixed `search_path = ''` on every `public` function.
+7. Dashboard → **Advisors → Security Advisor**: should show no SECURITY DEFINER / RLS warnings for our tables. Offline catalog checks (`npm run test:db`, `tests/db/security.hardening.test.ts`) verify RLS on every `public` table, zero `anon` table/sequence privileges, `profiles` column-level `UPDATE (display_name, locale, ai_consent_at, avatar_url)`, `SECURITY DEFINER` execute revocations, and fixed `search_path = ''` on every `public` function.
 
 Do **not** run `npm run test:integration` against the cloud project (it creates and deletes users; the runner refuses non-local URLs).
 

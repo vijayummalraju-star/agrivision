@@ -11,7 +11,7 @@ import {
   methodNotAllowed,
   readJsonBody,
 } from "../_shared/errors.ts";
-import { removeUserImages } from "../_shared/storageCleanup.ts";
+import { removeUserAvatars, removeUserImages } from "../_shared/storageCleanup.ts";
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);
@@ -37,6 +37,7 @@ Deno.serve(async (req) => {
     // Images first: if this fails nothing else is touched and the user can retry.
     try {
       await removeUserImages(admin, user.id);
+      await removeUserAvatars(admin, user.id);
     } catch (err) {
       console.error("delete-account storage", describeError(err));
       return errorResponse("STORAGE_DELETE_FAILED", 500, "Could not delete stored images");

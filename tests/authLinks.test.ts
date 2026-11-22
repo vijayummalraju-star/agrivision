@@ -1,12 +1,15 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { AuthPKCECodeVerifierMissingError } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { router, useSegments } from 'expo-router';
 import { resetProcessedAuthLinks, useAuthLink } from '@/src/hooks/useAuthLink';
 import {
   createSessionFromLink,
+  requestEmailChange,
   resendConfirmationEmail,
   sendPasswordReset,
+  signInWithGoogle,
   signUpWithEmail,
 } from '@/src/services/auth';
 import { supabase } from '@/src/services/supabase';
@@ -16,6 +19,11 @@ import { emailRedirectUrl, hasAuthLinkParams, isRecoveryAuthLink, parseAuthLink 
 jest.mock('expo-linking', () => ({
   ...jest.requireActual('expo-linking'),
   useLinkingURL: jest.fn(() => null),
+}));
+
+jest.mock('expo-web-browser', () => ({
+  openAuthSessionAsync: jest.fn(),
+  maybeCompleteAuthSession: jest.fn(),
 }));
 
 jest.mock('expo-router', () => ({
@@ -161,6 +169,95 @@ describe('emailRedirectUrl', () => {
     signUpSpy.mockRestore();
     resendSpy.mockRestore();
     resetSpy.mockRestore();
+  });
+});
+
+describe('account additions', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('sends email-change confirmation to agrivision:// when createURL is loopback', async () => {
+    const createSpy = jest.spyOn(Linking, 'createURL').mockImplementation((path) => {
+      const suffix = String(path).replace(/^\//, '');
+      return `exp://127.0.0.1:8081/--/${suffix}`;
+    });
+    const updateSpy = jest.spyOn(supabase.auth, 'updateUser').mockResolvedValue({
+      data: { user: { id: 'u1', app_metadata: {}, user_metadata: {}, aud: 'authenticated', created_at: '' } },
+      error: null,
+    });
+
+    await requestEmailChange('new@example.com');
+
+    expect(updateSpy).toHaveBeenCalledWith(
+      { email: 'new@example.com' },
+      { emailRedirectTo: 'agrivision://login' },
+    );
+    expect(createSpy).toHaveBeenCalled();
+  });
+
+  it('does not create a Google session from a raw access_token callback', async () => {
+    jest.spyOn(Linking, 'createURL').mockImplementation((path) => {
+      const suffix = String(path).replace(/^\//, '');
+      return `exp://127.0.0.1:8081/--/${suffix}`;
+    });
+    const oauthSpy = jest.spyOn(supabase.auth, 'signInWithOAuth').mockResolvedValue({
+      data: { provider: 'google', url: 'https://example.test/authorize' },
+      error: null,
+    });
+    const exchangeSpy = jest.spyOn(supabase.auth, 'exchangeCodeForSession');
+    jest.mocked(WebBrowser.openAuthSessionAsync).mockResolvedValue({
+      type: 'success',
+      url: 'agrivision://login#access_token=evil&refresh_token=evil',
+    });
+
+    await expect(signInWithGoogle()).rejects.toThrow('errors.googleSignInFailed');
+    expect(oauthSpy).toHaveBeenCalledWith({
+      provider: 'google',
+      options: {
+        redirectTo: 'agrivision://login',
+        skipBrowserRedirect: true,
+      },
+    });
+    expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith(
+      'https://example.test/authorize',
+      'agrivision://login',
+    );
+    expect(exchangeSpy).not.toHaveBeenCalled();
+  });
+
+  it('exchanges the PKCE code returned by the Google browser session', async () => {
+    jest.spyOn(Linking, 'createURL').mockReturnValue('agrivision://login');
+    jest.spyOn(supabase.auth, 'signInWithOAuth').mockResolvedValue({
+      data: { provider: 'google', url: 'https://example.test/authorize' },
+      error: null,
+    });
+    const exchangeSpy = jest.spyOn(supabase.auth, 'exchangeCodeForSession').mockResolvedValue({
+      data: { user: { id: 'u1' }, session: { access_token: 't' }, redirectType: null },
+      error: null,
+    } as never);
+    jest.mocked(WebBrowser.openAuthSessionAsync).mockResolvedValue({
+      type: 'success',
+      url: 'agrivision://login?code=google-pkce',
+    });
+
+    await expect(signInWithGoogle()).resolves.toBeUndefined();
+    expect(exchangeSpy).toHaveBeenCalledWith('google-pkce', undefined);
+  });
+
+  it('leaves the user signed out when they close the Google browser', async () => {
+    jest.spyOn(Linking, 'createURL').mockReturnValue('agrivision://login');
+    jest.spyOn(supabase.auth, 'signInWithOAuth').mockResolvedValue({
+      data: { provider: 'google', url: 'https://example.test/authorize' },
+      error: null,
+    });
+    const exchangeSpy = jest.spyOn(supabase.auth, 'exchangeCodeForSession');
+    jest.mocked(WebBrowser.openAuthSessionAsync).mockResolvedValue({
+      type: 'cancel',
+    } as Awaited<ReturnType<typeof WebBrowser.openAuthSessionAsync>>);
+
+    await expect(signInWithGoogle()).resolves.toBeUndefined();
+    expect(exchangeSpy).not.toHaveBeenCalled();
   });
 });
 

@@ -13,7 +13,7 @@
       "bundleIdentifier": "com.agrivision.ai",
       "infoPlist": {
         "NSCameraUsageDescription": "AgriVision AI uses the camera to photograph plants for educational health guidance.",
-        "NSPhotoLibraryUsageDescription": "AgriVision AI lets you choose plant photos from your library for analysis.",
+        "NSPhotoLibraryUsageDescription": "AgriVision AI lets you choose plant photos and a profile photo from your library.",
         "NSMicrophoneUsageDescription": "Microphone access is not required for plant scans."
       }
     },
@@ -60,7 +60,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow AgriVision AI to access photos for plant scans."
+          "photosPermission": "Allow AgriVision AI to choose plant photos and a profile photo."
         }
       ],
       "expo-secure-store",

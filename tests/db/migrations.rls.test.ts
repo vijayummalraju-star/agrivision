@@ -525,6 +525,64 @@ describe('Supabase migrations + seed (PGlite)', () => {
     });
   });
 
+  describe('private avatars storage', () => {
+    it('creates the avatars bucket as private', async () => {
+      const { rows } = await db.query<{ public: boolean; allowed_mime_types: string[] }>(
+        `SELECT public, allowed_mime_types FROM storage.buckets WHERE id = 'avatars'`,
+      );
+      expect(rows).toEqual([{ public: false, allowed_mime_types: ['image/jpeg'] }]);
+    });
+
+    it('lets user A upload and read an avatar in their own folder', async () => {
+      const name = `${USER_A}/1700000002_avatar.jpg`;
+      await as(db, asA, `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('avatars', $1, $2)`, [
+        name,
+        USER_A,
+      ]);
+      const { rows } = await as(
+        db,
+        asA,
+        `SELECT name FROM storage.objects WHERE bucket_id = 'avatars' AND name = $1`,
+        [name],
+      );
+      expect(rows).toEqual([{ name }]);
+    });
+
+    it('does not let user A upload into another folder or the bucket root', async () => {
+      await expect(
+        as(db, asA, `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('avatars', $1, $2)`, [
+          `${USER_B}/evil.jpg`,
+          USER_A,
+        ]),
+      ).rejects.toThrow(DENIED);
+      await expect(
+        as(
+          db,
+          asA,
+          `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('avatars', 'root.jpg', $1)`,
+          [USER_A],
+        ),
+      ).rejects.toThrow(DENIED);
+    });
+
+    it('does not let user A read user B avatars', async () => {
+      const name = `${USER_B}/avatar.jpg`;
+      await as(
+        db,
+        asService,
+        `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('avatars', $1, $2)`,
+        [name, USER_B],
+      );
+      const { rows } = await as(
+        db,
+        asA,
+        `SELECT name FROM storage.objects WHERE bucket_id = 'avatars' AND name = $1`,
+        [name],
+      );
+      expect(rows).toEqual([]);
+    });
+  });
+
   describe('SECURITY DEFINER helpers are only callable by service_role', () => {
     const calls: [string, () => string, () => unknown[]][] = [
       [

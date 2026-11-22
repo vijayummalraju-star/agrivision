@@ -4,6 +4,7 @@ import { openSettings } from 'expo-linking';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
+import { Avatar } from '@/src/components/ui/Avatar';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
 import { ChipGroup } from '@/src/components/ui/ChipGroup';
@@ -28,7 +29,7 @@ export default function SettingsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
-  const { logout, deleteAccount, saveProfile } = useAuth();
+  const { user, profile, logout, deleteAccount, saveProfile } = useAuth();
   const locale = useLocale();
   const setLocale = useSettingsStore((s) => s.setLocale);
   const themePreference = useSettingsStore((s) => s.themePreference);
@@ -172,6 +173,14 @@ export default function SettingsScreen() {
 
       <Card>
         <Text variant="label">{t('settings.account')}</Text>
+        <View style={styles.accountPhoto}>
+          <Avatar
+            name={profile?.display_name?.trim() || user?.email}
+            storagePath={profile?.avatar_url}
+            userId={user?.id}
+            size={56}
+          />
+        </View>
         <LinkText
           label={t('titles.editProfile')}
           onPress={() => pushOnce('/settings/edit-profile')}
@@ -236,4 +245,5 @@ const styles = StyleSheet.create({
   },
   switchText: { flex: 1, minWidth: 0, gap: spacing.xs },
   actions: { gap: spacing.lg },
+  accountPhoto: { alignItems: 'flex-start' },
 });

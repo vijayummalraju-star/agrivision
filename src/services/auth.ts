@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '@/src/services/supabase';
 import { toEdgeFunctionError } from '@/src/services/functionErrors';
 import { useAuthStore } from '@/src/store/authStore';
@@ -75,6 +76,43 @@ export async function sendPasswordReset(email: string) {
   if (error) throw error;
 }
 
+/**
+ * Asks Supabase to email a confirmation link to the new address.
+ * The session email stays unchanged until that link is opened.
+ */
+export async function requestEmailChange(email: string) {
+  const { data, error } = await supabase.auth.updateUser(
+    { email },
+    { emailRedirectTo: appLink('/login') },
+  );
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Opens the system browser for Google, then exchanges only a PKCE `code`.
+ * A redirect that carries a raw `access_token` does not create a session.
+ * Canceling the browser returns without an error.
+ */
+export async function signInWithGoogle(): Promise<void> {
+  const redirectTo = appLink('/login');
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo,
+      skipBrowserRedirect: true,
+    },
+  });
+  if (error) throw error;
+  if (!data.url) throw new Error('errors.googleSignInFailed');
+
+  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+  if (result.type !== 'success') return;
+
+  const kind = await createSessionFromLink(result.url);
+  if (!kind) throw new Error('errors.googleSignInFailed');
+}
+
 export type AuthLinkSessionKind = 'signedIn' | 'recovery';
 
 /**
@@ -82,7 +120,22 @@ export type AuthLinkSessionKind = 'signedIn' | 'recovery';
  * session. Only PKCE codes paired with a verifier stored on this device are
  * accepted; raw URL tokens and token hashes are ignored.
  */
+const linkExchanges = new Map<string, Promise<AuthLinkSessionKind | false>>();
+
 export async function createSessionFromLink(url: string | null): Promise<AuthLinkSessionKind | false> {
+  if (!url) return false;
+  const existing = linkExchanges.get(url);
+  if (existing) return existing;
+
+  const pending = exchangeAuthLink(url);
+  linkExchanges.set(url, pending);
+  void pending.catch(() => {
+    if (linkExchanges.get(url) === pending) linkExchanges.delete(url);
+  });
+  return pending;
+}
+
+async function exchangeAuthLink(url: string): Promise<AuthLinkSessionKind | false> {
   const params = parseAuthLink(url);
   if (params.errorDescription) {
     const redirectError = new Error(params.errorDescription) as Error & { code?: string };
@@ -145,7 +198,10 @@ export async function fetchProfile(userId: string): Promise<Profile | null> {
   return data;
 }
 
-export type EditableProfileFields = Pick<Profile, 'display_name' | 'locale' | 'ai_consent_at'>;
+export type EditableProfileFields = Pick<
+  Profile,
+  'display_name' | 'locale' | 'ai_consent_at' | 'avatar_url'
+>;
 
 export async function updateProfile(
   userId: string,
@@ -155,6 +211,7 @@ export async function updateProfile(
   if (changes.display_name !== undefined) allowed.display_name = changes.display_name;
   if (changes.locale !== undefined) allowed.locale = changes.locale;
   if (changes.ai_consent_at !== undefined) allowed.ai_consent_at = changes.ai_consent_at;
+  if (changes.avatar_url !== undefined) allowed.avatar_url = changes.avatar_url;
 
   const { data, error } = await supabase
     .from('profiles')

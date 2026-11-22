@@ -4,10 +4,13 @@ import {
   fetchProfile,
   getSession,
   onAuthStateChange,
+  requestEmailChange,
   signInWithEmail,
+  signInWithGoogle as signInWithGoogleRequest,
   signOut,
   signUpWithEmail,
   updateProfile,
+  type EditableProfileFields,
 } from '@/src/services/auth';
 import { clearUserCache } from '@/src/services/cache';
 import { deleteLocalImage } from '@/src/services/image';
@@ -18,7 +21,6 @@ import { useAuthStore } from '@/src/store/authStore';
 import { useOfflineStore } from '@/src/store/offlineStore';
 import { useScanSessionStore } from '@/src/store/scanSessionStore';
 import { useSettingsStore } from '@/src/store/settingsStore';
-import type { Profile } from '@/src/types/database';
 
 /**
  * Removes everything on this device that belongs to the signed-in account:
@@ -144,6 +146,14 @@ export function useAuth() {
     await signInWithEmail(email.trim(), password);
   }, []);
 
+  const signInWithGoogle = useCallback(async () => {
+    await signInWithGoogleRequest();
+  }, []);
+
+  const changeEmail = useCallback(async (email: string) => {
+    await requestEmailChange(email.trim());
+  }, []);
+
   /** Returns true when the user must confirm their email before signing in. */
   const register = useCallback(async (email: string, password: string, displayName: string) => {
     const result = await signUpWithEmail(email.trim(), password, displayName.trim());
@@ -162,7 +172,7 @@ export function useAuth() {
   }, []);
 
   const saveProfile = useCallback(
-    async (changes: Partial<Pick<Profile, 'display_name' | 'locale' | 'ai_consent_at'>>) => {
+    async (changes: Partial<EditableProfileFields>) => {
       const userId = useAuthStore.getState().user?.id;
       if (!userId) throw new Error('errors.sessionExpired');
       const updated = await updateProfile(userId, changes);
@@ -179,6 +189,8 @@ export function useAuth() {
     initialized,
     isAuthenticated: Boolean(session?.user),
     login,
+    signInWithGoogle,
+    changeEmail,
     register,
     logout,
     deleteAccount,
