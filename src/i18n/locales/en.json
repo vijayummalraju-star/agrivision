@@ -49,6 +49,9 @@
   },
   "auth": {
     "login": "Sign in",
+    "continueWithGoogle": "Continue with Google",
+    "emailDivider": "Or use email",
+    "googleTerms": "By continuing with Google you agree to the Terms of use and the Privacy policy.",
     "register": "Create account",
     "forgotTitle": "Forgot password",
     "verifyTitle": "Confirm your email",
@@ -93,6 +96,10 @@
     "generic": "Something went wrong. Please try again.",
     "network": "No connection to the server. Check your internet and try again.",
     "signInFailed": "Could not sign you in. Please try again.",
+    "googleSignInFailed": "Could not sign in with Google. Please try again.",
+    "emailChangeFailed": "Could not start the email change. Please try again.",
+    "photoUpdateFailed": "Could not update your profile photo. Please try again.",
+    "photoLibraryDenied": "Photo access is turned off. Allow photos for AgriVision AI in your phone settings.",
     "signUpFailed": "Could not create your account. Please try again.",
     "resendFailed": "Could not send the email. Please try again later.",
     "codeInvalid": "That code is not correct or has expired.",
@@ -494,7 +501,7 @@
     "items": {
       "editProfile": {
         "title": "Edit profile",
-        "body": "Change the name shown in the app."
+        "body": "Change the name, photo or email shown for your account."
       },
       "reminders": {
         "title": "Reminders",
@@ -526,7 +533,14 @@
     "notificationsBody": "Turning this off removes all reminders scheduled on this phone.",
     "account": "Account",
     "legal": "Legal and information",
-    "emailFixed": "Signed in as {{email}}. The email address cannot be changed here.",
+    "emailChangeHint": "A confirmation link will be sent. {{email}} stays your sign-in address until you open that link on this phone.",
+    "emailChangeSent": "Check the new email address. It will not change in the app until you confirm the link on this phone.",
+    "emailSame": "That is already the email on this account.",
+    "changeEmail": "Send confirmation email",
+    "choosePhoto": "Choose a photo",
+    "removePhoto": "Remove photo",
+    "photoSaved": "Your profile photo was saved.",
+    "photoRemoved": "Your profile photo was removed.",
     "profileSaved": "Your profile was saved.",
     "currentPassword": "Current password",
     "signOut": "Sign out",

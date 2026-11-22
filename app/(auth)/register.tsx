@@ -4,6 +4,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TextInput as RNTextInput, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { GoogleSignInButton } from '@/src/components/auth/GoogleSignInButton';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
 import { Button } from '@/src/components/ui/Button';
 import { Checkbox } from '@/src/components/ui/Checkbox';
@@ -77,6 +78,10 @@ export default function RegisterScreen() {
     >
       <Text secondary>{t('auth.registerIntro')}</Text>
       <OfflineBanner />
+      <GoogleSignInButton terms={t('auth.googleTerms')} />
+      <Text secondary variant="bodySmall">
+        {t('auth.emailDivider')}
+      </Text>
 
       <View style={styles.form}>
         <Controller

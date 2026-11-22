@@ -7,6 +7,7 @@ export const APP_CONFIG = {
   appEnv: process.env.EXPO_PUBLIC_APP_ENV ?? 'development',
   demoMode: process.env.EXPO_PUBLIC_DEMO_MODE === 'true',
   storageBucket: 'plant-images',
+  avatarBucket: 'avatars',
   /** Largest photo accepted from the camera or gallery before compression. */
   maxImageBytes: 20 * 1024 * 1024,
   /** Largest file the server accepts after compression. */

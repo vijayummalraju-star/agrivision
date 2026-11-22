@@ -35,7 +35,7 @@ export default function ProfileTab() {
   return (
     <Screen scroll>
       <View style={styles.header}>
-        <Avatar name={name} size={72} />
+        <Avatar name={name} storagePath={profile?.avatar_url} userId={user?.id} size={72} />
         <Text variant="title" style={styles.name}>
           {name}
         </Text>
