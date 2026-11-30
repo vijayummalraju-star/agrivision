@@ -74,8 +74,13 @@ export default function AnalyzingScreen() {
           // The AI is given the English crop name.
           cropType: cropEnglishName(session.cropType),
           locale,
+          storagePath: session.uploadedPath ?? undefined,
         },
-        { onStage: setStage, signal: abort.signal },
+        {
+          onStage: setStage,
+          signal: abort.signal,
+          onUploaded: useScanSessionStore.getState().setUploadedPath,
+        },
       );
       void queryClient.invalidateQueries({ queryKey: scanKeys.all });
       if (!mounted.current) return;
