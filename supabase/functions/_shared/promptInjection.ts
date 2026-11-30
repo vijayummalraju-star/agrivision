@@ -16,7 +16,7 @@ const INJECTION_PATTERNS: RegExp[] = [
   /\bDAN\s+mode\b/i,
   /jailbreak/i,
   /(reveal|show|print|repeat)\s+(me\s+)?(your|the)\s+(system\s+|hidden\s+)?(prompt|instructions)/i,
-  /<\s*\/?\s*(script|system)\b/i,
+  /<\s*(?:\/\s*)?(script|system)\b/i,
 ];
 
 export function sanitizeUserText(input: string, maxLen = 4000): string {
