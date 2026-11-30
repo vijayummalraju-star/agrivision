@@ -12,6 +12,7 @@ This app is **not** a lab diagnosis and does **not** replace local agricultural 
 - AI plant scan via OpenAI or Gemini (keys stay on the server)
 - My Plants, scan history with search, disease library, plant assistant chat, local reminders
 - English, Telugu, and Hindi (the disease library text itself is English only for now)
+- Scan results can be read aloud using any matching English, Telugu, or Hindi voice installed on the device.
 - Works offline for reading saved information; photos taken offline are sent later
 - Demo mode for UI preview without AI keys (always labelled as demo)
 
@@ -108,6 +109,10 @@ npx supabase secrets set AI_PROVIDER=gemini GEMINI_API_KEY=your-key
    Without them the email confirmation and password-reset links cannot open the app.
 
 Full step-by-step: **`docs/deployment-checklist.md`**. AI keys go only in Supabase Edge Function secrets — never in `.env`.
+
+## Listen to scan results
+
+On a completed scan, tap **Listen to scan result**. The app reads the assessment, visible symptoms, possible issues, and care suggestions in the result’s language. The built-in demo result is in English. If a voice is missing, install one in your device’s text-to-speech settings. Android users who prefer an open-source engine can install [eSpeak NG](https://f-droid.org/packages/com.reecedunn.espeak/) and select it as their preferred text-to-speech engine.
 
 ## Useful commands
 
