@@ -15,15 +15,17 @@ This app is **not** a lab diagnosis and does **not** replace local agricultural 
 - Works offline for reading saved information; photos taken offline are sent later
 - Demo mode for UI preview without AI keys (always labelled as demo)
 
-### Current status (read this first)
+### Current status
 
-- All automated checks pass (see `docs/development-progress.md` for the exact results).
-- **Not yet verified on a phone:** a real signed-in scan, email links opening the app,
-  reminders firing, and deleting an account.
-- **The live Supabase project is behind this code.** Before the app works against it, the
-  owner must apply the pending migrations, redeploy the Edge Functions and add the redirect
-  URLs — `docs/deployment-checklist.md` part 4a.
-- Not built: profile photo, plant photo, Google sign-in, EAS builds.
+- The November 18 automated test results are in [development progress](docs/development-progress.md).
+- Profile photos, email changes, Google sign-in, and home-screen language switching are implemented.
+  Google sign-in requires the Google provider and app redirect URLs to be configured in Supabase.
+- Check the live project's migrations, Edge Functions, and redirect URLs against the
+  [deployment checklist](docs/deployment-checklist.md) before testing against it.
+- Physical Android verification is pending for signed-in scans, auth links, Google sign-in,
+  reminders, and account deletion.
+- `eas.json` defines an Android preview APK profile. See the
+  [EAS Build setup](docs/deployment-checklist.md#6-eas-build-optional--needs-expo-account).
 - The privacy policy and terms inside the app are drafts and need the owner's review.
 
 ## Quick start (Windows + Cursor beginner)
