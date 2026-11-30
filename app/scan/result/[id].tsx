@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ImagePreview } from '@/src/components/scan/ImagePreview';
 import { openScanTab } from '@/src/components/scan/openScanTab';
+import { ReadScanResult } from '@/src/components/scan/ReadScanResult';
 import { ResultBody } from '@/src/components/scan/ResultBody';
 import { ScanFeedback } from '@/src/components/scan/ScanFeedback';
 import { Button } from '@/src/components/ui/Button';
@@ -231,6 +232,7 @@ export default function ScanResultScreen() {
         </Text>
       ) : null}
 
+      <ReadScanResult key={id} analysis={analysis} appLocale={locale} isDemo={isDemo} />
       <ResultBody analysis={analysis} />
 
       {actionErrorKey ? <Notice tone="error" message={t(actionErrorKey)} /> : null}
