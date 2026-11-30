@@ -202,7 +202,7 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
       if (!image) {
         return errorResponse("IMAGE_NOT_FOUND", 404, "Image not found");
       }
-      // The declared type (`mimeType`, storage metadata) is not trusted.
+      // The storage metadata type is not trusted.
       const resolvedMime = sniffImageMime(image.bytes);
       if (!resolvedMime || image.bytes.length > MAX_IMAGE_BYTES) {
         return errorResponse(

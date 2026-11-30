@@ -9,13 +9,6 @@ export const assessmentStatusSchema = z.enum([
   "not_a_plant",
 ]);
 
-export const ALLOWED_IMAGE_MIME_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/heic",
-] as const;
-
 /** Languages the app can ask the AI to answer in. */
 export const SUPPORTED_LOCALES = ["en", "te", "hi"] as const;
 export const localeSchema = z.enum(SUPPORTED_LOCALES);
@@ -25,13 +18,10 @@ export const analyzePlantRequestSchema = z.object({
   storagePath: z.string().min(3).max(512),
   scanId: z.string().uuid().optional(),
   plantId: z.string().uuid().optional(),
-  mimeType: z.enum(ALLOWED_IMAGE_MIME_TYPES).optional(),
   userNotes: z.string().max(2000).optional(),
   cropType: z.string().max(60).optional(),
   locale: localeSchema.optional(),
 });
-
-export type AnalyzePlantRequest = z.infer<typeof analyzePlantRequestSchema>;
 
 export const issueSchema = z.object({
   name: z.string().max(200),

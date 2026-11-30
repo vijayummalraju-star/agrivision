@@ -219,7 +219,6 @@ Deno.test("invalid input returns 400 INVALID_REQUEST", async () => {
     {},
     { storagePath: 42 },
     { storagePath: PATH_A, scanId: "not-a-uuid" },
-    { storagePath: PATH_A, mimeType: "application/pdf" },
     { storagePath: PATH_A, userNotes: "x".repeat(5000) },
   ];
   for (const input of bad) {
@@ -570,10 +569,10 @@ Deno.test("a file that is not an image returns 400 INVALID_IMAGE without creatin
   assertEquals(rateLimitCalls.length, 0);
 });
 
-Deno.test("the image type comes from the file bytes, not from the request", async () => {
+Deno.test("the image type comes from the file bytes, not from storage metadata", async () => {
   const { handle, store, aiCalls } = setup();
   store.images.set(PATH_A, { bytes: PNG_BYTES, type: "image/jpeg" });
-  const res = await handle(post({ storagePath: PATH_A, mimeType: "image/jpeg" }));
+  const res = await handle(post({ storagePath: PATH_A }));
   assertEquals(res.status, 200);
   await res.body?.cancel();
   assertEquals(aiCalls[0].mimeType, "image/png");
