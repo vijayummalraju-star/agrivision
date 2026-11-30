@@ -126,6 +126,29 @@ Full step-by-step: **`docs/deployment-checklist.md`**. AI keys go only in Supaba
 | `npm run typecheck:edge` | Type-check Edge Functions with Deno |
 | `npm run test:integration` | Live tests against local Supabase (needs Docker + `npx supabase start`) |
 | `npm run format` | Prettier format |
+| `npm run security` | Semgrep, Opengrep, Trivy and npm audit (install the scanners first, see below) |
+| `npm run security:sonar` | Coverage + SonarQube analysis (needs `sonar-scanner`, `SONAR_HOST_URL`, `SONAR_TOKEN`) |
+
+## Security and code review scanning
+
+`.github/workflows/code-review.yml` runs on every pull request and push to `master`:
+
+| Job | What it checks | Fails the build on |
+|-----|----------------|--------------------|
+| Typecheck, lint and tests | `tsc`, ESLint, Jest (with coverage), DB/RLS tests, Deno Edge tests | Any error or failing test |
+| Semgrep | Security and bug patterns (`p/default`, `p/typescript`, `p/react`, `p/secrets`) | Any finding |
+| Opengrep | Cross-file taint tracking (untrusted input reaching dangerous calls) | Any finding |
+| Trivy | Vulnerable dependencies, committed secrets, misconfiguration (`trivy.yaml`) | High or critical |
+| npm audit | Known npm advisories | High or critical |
+| SonarQube | Bugs, vulnerabilities, code smells, coverage, duplication (`sonar-project.properties`) | Quality gate failure |
+
+SonarQube runs only when the repository secrets `SONAR_TOKEN` and `SONAR_HOST_URL` are set (a self-hosted SonarQube Community Build or SonarQube Cloud). Scanner reports are saved as SARIF workflow artifacts. GitHub CodeQL is not included: on a private repository it needs a paid GitHub Code Security licence.
+
+To run them locally, install the scanners, then `npm run security` (or one of `security:semgrep`, `security:opengrep`, `security:trivy`):
+
+- Semgrep: `pipx install semgrep`
+- Opengrep: `curl -fsSL https://raw.githubusercontent.com/opengrep/opengrep/main/install.sh | bash`
+- Trivy: see [trivy.dev](https://trivy.dev/latest/getting-started/installation/)
 
 ## Project folders
 
