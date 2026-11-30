@@ -15,6 +15,8 @@ export type OfflineQueueItem = {
   userNotes?: string;
   cropType?: string;
   createdAt: string;
+  /** Storage path of an earlier upload of this draft, sent again so no second scan is made. */
+  storagePath?: string;
   /** i18n key set when this draft cannot be sent again as it is. */
   syncError?: string;
 };
@@ -71,6 +73,13 @@ export async function markOfflineSyncError(id: string, errorKey: string): Promis
   const key = asDraftErrorKey(errorKey) ?? 'errors.scanFailed';
   const queue = await readQueue();
   await writeQueue(queue.map((item) => (item.id === id ? { ...item, syncError: key } : item)));
+}
+
+export async function setOfflineStoragePath(id: string, storagePath: string | null): Promise<void> {
+  const queue = await readQueue();
+  await writeQueue(
+    queue.map((item) => (item.id === id ? { ...item, storagePath: storagePath ?? undefined } : item)),
+  );
 }
 
 /** True when `value` is an i18n key this app is allowed to show for a draft. */
