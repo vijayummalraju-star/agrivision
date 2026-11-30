@@ -106,7 +106,8 @@ export function createSupabaseScanStore(getAdmin: () => SupabaseClient): ScanSto
       const { error } = await admin
         .from("scans")
         .update({ status: "processing", error_message: null })
-        .eq("id", id);
+        .eq("id", id)
+        .neq("status", "deleted");
       check(error, "markProcessing");
     },
 
@@ -114,12 +115,13 @@ export function createSupabaseScanStore(getAdmin: () => SupabaseClient): ScanSto
       const { error } = await admin
         .from("scans")
         .update({ status: "failed", error_message: errorCode })
-        .eq("id", id);
+        .eq("id", id)
+        .neq("status", "deleted");
       if (error) console.error("markFailed", describeError(error));
     },
 
     async markCompleted(id, summary) {
-      const { error } = await admin
+      const { data, error } = await admin
         .from("scans")
         .update({
           status: "completed",
@@ -132,8 +134,11 @@ export function createSupabaseScanStore(getAdmin: () => SupabaseClient): ScanSto
             }
             : {}),
         })
-        .eq("id", id);
+        .eq("id", id)
+        .eq("status", "processing")
+        .select("id");
       check(error, "markCompleted");
+      return (data?.length ?? 0) > 0;
     },
 
     async getResult(scanId) {
