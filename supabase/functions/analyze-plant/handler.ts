@@ -71,6 +71,7 @@ export interface ScanStore {
     cropType?: string | null;
     userNotes?: string | null;
   }): Promise<ScanRecord | null>;
+  /** These writes skip a scan the user deleted meanwhile. */
   markProcessing(id: string): Promise<void>;
   /**
    * Deletes a scan row this request just inserted and then could not use.
@@ -79,8 +80,12 @@ export interface ScanStore {
    */
   removeScan(id: string): Promise<void>;
   markFailed(id: string, errorCode: string): Promise<void>;
-  /** `summary` is a short copy of the result used to list and search history. */
-  markCompleted(id: string, summary?: ScanSummary): Promise<void>;
+  /**
+   * Completes the scan only while it is still `processing`. Returns false when
+   * nothing changed (e.g. the user deleted the scan during the AI call).
+   * `summary` is a short copy of the result used to list and search history.
+   */
+  markCompleted(id: string, summary?: ScanSummary): Promise<boolean>;
   getResult(scanId: string): Promise<StoredResult | null>;
   saveResult(scanId: string, result: StoredResult): Promise<void>;
 }
@@ -272,12 +277,14 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
       }
 
       try {
+        if (!(await deps.store.markCompleted(scan.id, summarize(analysis.result)))) {
+          return errorResponse("SCAN_NOT_FOUND", 404, "Scan not found");
+        }
         await deps.store.saveResult(scan.id, {
           analysis: analysis.result,
           provider: analysis.provider,
           model: analysis.model,
         });
-        await deps.store.markCompleted(scan.id, summarize(analysis.result));
       } catch (err) {
         console.error("analyze-plant save error", describeError(err));
         await deps.store.markFailed(scan.id, "RESULT_SAVE_FAILED");
