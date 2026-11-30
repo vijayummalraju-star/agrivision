@@ -14,20 +14,18 @@ const DEFAULT_LIMITS: Record<UsageAction, number> = {
   analyze_plant: 30,
   agricultural_assistant: 60,
   delete_scan: 100,
-  delete_account: 5,
+  delete_account: 3,
 };
 
 export async function enforceRateLimit(
   userId: string,
   action: UsageAction,
-  options?: { limit?: number; windowMinutes?: number },
 ): Promise<void> {
   const envLimit = Number(Deno.env.get(`RATE_LIMIT_${action.toUpperCase()}`));
-  const limit = options?.limit ??
-    (Number.isFinite(envLimit) && envLimit > 0
-      ? envLimit
-      : DEFAULT_LIMITS[action]);
-  const windowMinutes = options?.windowMinutes ?? 60;
+  const limit = Number.isFinite(envLimit) && envLimit > 0
+    ? envLimit
+    : DEFAULT_LIMITS[action];
+  const windowMinutes = 60;
 
   const admin = getServiceClient();
   const { data, error } = await admin.rpc("check_and_increment_usage", {

@@ -37,6 +37,26 @@ describe('analyzePlantFromImage upload cleanup', () => {
     invoke.mockReset();
   });
 
+  it('deletes the upload when the server rate-limits before creating a scan', async () => {
+    invoke.mockResolvedValue(httpError(429, { code: 'RATE_LIMITED' }) as never);
+    const onUploaded = jest.fn();
+    await expect(scan(undefined, onUploaded)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    expect(removePlantImage).toHaveBeenCalledWith(PATH);
+    expect(onUploaded.mock.calls).toEqual([[PATH], [null]]);
+  });
+
+  it.each([
+    ['a network error', { data: null, error: new Error('Network request failed') }],
+    ['a 500 without a code', httpError(500, {})],
+    ['a 500 INTERNAL_ERROR', httpError(500, { code: 'INTERNAL_ERROR' })],
+  ])('keeps the upload and its path after %s', async (_label, reply) => {
+    invoke.mockResolvedValue(reply as never);
+    const onUploaded = jest.fn();
+    await expect(scan(undefined, onUploaded)).rejects.toBeTruthy();
+    expect(removePlantImage).not.toHaveBeenCalled();
+    expect(onUploaded.mock.calls).toEqual([[PATH]]);
+  });
+
   it('sends the earlier path again on retry without a new upload', async () => {
     invoke.mockResolvedValue(httpError(429, { code: 'RATE_LIMITED' }) as never);
     await expect(scan(PATH)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
