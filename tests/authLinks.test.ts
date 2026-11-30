@@ -385,7 +385,7 @@ describe('createSessionFromLink & useAuthLink (PKCE-only)', () => {
     const { result } = await renderHook(() => useAuthLink());
 
     await waitFor(() => {
-      expect(result.current).toEqual({ status: 'error', errorKey: 'errors.signInFailed' });
+      expect(result.current).toEqual({ status: 'error', errorKey: 'errors.server' });
     });
     expect(warn).toHaveBeenCalledWith(
       'Auth redirect error',
