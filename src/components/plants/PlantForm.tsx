@@ -6,9 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/ui/Button';
 import { ChipGroup } from '@/src/components/ui/ChipGroup';
 import { Notice } from '@/src/components/ui/Notice';
-import { TextInput } from '@/src/components/ui/TextInput';
+import { FormTextInput } from '@/src/components/ui/FormTextInput';
 import { CROPS } from '@/src/constants/crops';
-import { useFieldError } from '@/src/hooks/useTranslatedErrors';
 import { plantSchema, type PlantInput } from '@/src/schemas/plant';
 import { spacing } from '@/src/theme';
 
@@ -37,11 +36,10 @@ export function PlantForm({
   ref,
 }: Props) {
   const { t } = useTranslation();
-  const fieldError = useFieldError();
   const {
     control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<PlantInput>({
     resolver: zodResolver(plantSchema),
     defaultValues: {
@@ -75,24 +73,16 @@ export function PlantForm({
 
   return (
     <View style={styles.form}>
-      <Controller
+      <FormTextInput
         control={control}
         name="name"
-        render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput
-            ref={nameRef}
-            label={t('plants.name')}
-            placeholder={t('plants.namePlaceholder')}
-            maxLength={120}
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => speciesRef.current?.focus()}
-            onBlur={onBlur}
-            onChangeText={onChange}
-            value={value}
-            error={fieldError(errors.name)}
-          />
-        )}
+        ref={nameRef}
+        label={t('plants.name')}
+        placeholder={t('plants.namePlaceholder')}
+        maxLength={120}
+        returnKeyType="next"
+        blurOnSubmit={false}
+        onSubmitEditing={() => speciesRef.current?.focus()}
       />
       <Controller
         control={control}
@@ -107,62 +97,38 @@ export function PlantForm({
           />
         )}
       />
-      <Controller
+      <FormTextInput
         control={control}
         name="species"
-        render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput
-            ref={speciesRef}
-            label={t('plants.species')}
-            maxLength={120}
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => dateRef.current?.focus()}
-            onBlur={onBlur}
-            onChangeText={onChange}
-            value={value ?? ''}
-            error={fieldError(errors.species)}
-          />
-        )}
+        ref={speciesRef}
+        label={t('plants.species')}
+        maxLength={120}
+        returnKeyType="next"
+        blurOnSubmit={false}
+        onSubmitEditing={() => dateRef.current?.focus()}
       />
-      <Controller
+      <FormTextInput
         control={control}
         name="plantingDate"
-        render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput
-            ref={dateRef}
-            label={t('plants.plantingDate')}
-            placeholder={t('plants.datePlaceholder')}
-            hint={t('plants.dateHint')}
-            keyboardType="numbers-and-punctuation"
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={10}
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => notesRef.current?.focus()}
-            onBlur={onBlur}
-            onChangeText={onChange}
-            value={value ?? ''}
-            error={fieldError(errors.plantingDate)}
-          />
-        )}
+        ref={dateRef}
+        label={t('plants.plantingDate')}
+        placeholder={t('plants.datePlaceholder')}
+        hint={t('plants.dateHint')}
+        keyboardType="numbers-and-punctuation"
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={10}
+        returnKeyType="next"
+        blurOnSubmit={false}
+        onSubmitEditing={() => notesRef.current?.focus()}
       />
-      <Controller
+      <FormTextInput
         control={control}
         name="notes"
-        render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput
-            ref={notesRef}
-            label={t('plants.notes')}
-            multiline
-            maxLength={2000}
-            onBlur={onBlur}
-            onChangeText={onChange}
-            value={value ?? ''}
-            error={fieldError(errors.notes)}
-          />
-        )}
+        ref={notesRef}
+        label={t('plants.notes')}
+        multiline
+        maxLength={2000}
       />
       {submitError ? <Notice tone="error" message={submitError} /> : null}
       {showSubmit ? (

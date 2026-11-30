@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TextInput as RNTextInput, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -9,8 +9,7 @@ import { LinkText } from '@/src/components/ui/LinkText';
 import { Notice } from '@/src/components/ui/Notice';
 import { Screen } from '@/src/components/ui/Screen';
 import { Text } from '@/src/components/ui/Text';
-import { TextInput } from '@/src/components/ui/TextInput';
-import { useFieldError } from '@/src/hooks/useTranslatedErrors';
+import { FormTextInput } from '@/src/components/ui/FormTextInput';
 import { verifyOtpSchema, type VerifyOtpInput } from '@/src/schemas/auth';
 import { resendConfirmationEmail, verifyEmailCode } from '@/src/services/auth';
 import { spacing } from '@/src/theme';
@@ -25,7 +24,6 @@ const RESEND_WAIT_SECONDS = 60;
  */
 export default function VerifyScreen() {
   const { t } = useTranslation();
-  const fieldError = useFieldError();
   const params = useLocalSearchParams<{ email?: string }>();
   const initialEmail = typeof params.email === 'string' ? params.email : '';
 
@@ -38,7 +36,7 @@ export default function VerifyScreen() {
     handleSubmit,
     getValues,
     trigger,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<VerifyOtpInput>({
     resolver: zodResolver(verifyOtpSchema),
     defaultValues: { email: initialEmail, token: '' },
@@ -97,25 +95,17 @@ export default function VerifyScreen() {
       </Text>
 
       <View style={styles.form}>
-        <Controller
+        <FormTextInput
           control={control}
           name="email"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextInput
-              ref={emailRef}
-              label={t('auth.email')}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              returnKeyType="next"
-              blurOnSubmit={false}
-              onSubmitEditing={() => tokenRef.current?.focus()}
-              onBlur={onBlur}
-              onChangeText={onChange}
-              value={value}
-              error={fieldError(errors.email)}
-            />
-          )}
+          ref={emailRef}
+          label={t('auth.email')}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => tokenRef.current?.focus()}
         />
 
         {notice ? <Notice tone={notice.tone} message={t(notice.key)} /> : null}
@@ -135,25 +125,17 @@ export default function VerifyScreen() {
         <Text secondary variant="bodySmall">
           {t('auth.codeBody')}
         </Text>
-        <Controller
+        <FormTextInput
           control={control}
           name="token"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextInput
-              ref={tokenRef}
-              label={t('auth.code')}
-              keyboardType="number-pad"
-              autoComplete="one-time-code"
-              textContentType="oneTimeCode"
-              maxLength={8}
-              returnKeyType="done"
-              onBlur={onBlur}
-              onChangeText={onChange}
-              onSubmitEditing={() => handleSubmit(onSubmit)()}
-              value={value}
-              error={fieldError(errors.token)}
-            />
-          )}
+          ref={tokenRef}
+          label={t('auth.code')}
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          maxLength={8}
+          returnKeyType="done"
+          onSubmitEditing={() => handleSubmit(onSubmit)()}
         />
       </View>
 
