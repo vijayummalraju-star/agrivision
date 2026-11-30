@@ -43,6 +43,7 @@ export function makeResultSpeech(
           ...analysis.issues.flatMap((issue) => [issue.name, issue.description]),
         ]
       : []),
+    ...(analysis.educationalNotes ? [t('result.notesTitle'), analysis.educationalNotes] : []),
     ...(care.length ? [t('result.careTitle'), ...care] : []),
     ...(analysis.consultExpert ? [t('result.consultBody')] : []),
     t('disclaimer.educational'),
