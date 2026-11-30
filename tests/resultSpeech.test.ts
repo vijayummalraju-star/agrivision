@@ -27,10 +27,11 @@ test.each([
   );
 });
 
-test('labels demo playback and retains uncertainty, care advice and the educational disclaimer', () => {
+test('reads demo labels, uncertainty, educational notes, care advice, and the disclaimer', () => {
   const result = {
     ...analysis,
     uncertaintyNote: 'The image is blurry',
+    educationalNotes: 'Brown spots can have several causes',
     careSuggestions: ['Look at nearby leaves'],
   };
   const t = ((key: string) => key) as TFunction;
@@ -42,6 +43,8 @@ test('labels demo playback and retains uncertainty, care advice and the educatio
     'Solanum lycopersicum',
     'result.statusHelp.possible_issue',
     'The image is blurry',
+    'result.notesTitle',
+    'Brown spots can have several causes',
     'result.careTitle',
     'Look at nearby leaves',
     'disclaimer.educational',
