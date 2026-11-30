@@ -20,10 +20,11 @@ export async function getMessages(conversationId: string): Promise<ChatMessage[]
     .select('*')
     .eq('conversation_id', conversationId)
     .in('role', ['user', 'assistant'])
-    .order('created_at', { ascending: true })
+    .order('created_at', { ascending: false })
     .limit(200);
   if (error) throw error;
-  return data ?? [];
+  // Newest 200 first, then back in reading order.
+  return (data ?? []).reverse();
 }
 
 export async function sendAssistantMessage(params: {
