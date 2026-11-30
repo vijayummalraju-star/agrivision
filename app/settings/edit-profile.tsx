@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -9,9 +9,8 @@ import { Notice } from '@/src/components/ui/Notice';
 import { OfflineBanner } from '@/src/components/ui/OfflineBanner';
 import { Screen } from '@/src/components/ui/Screen';
 import { Text } from '@/src/components/ui/Text';
-import { TextInput } from '@/src/components/ui/TextInput';
+import { FormTextInput } from '@/src/components/ui/FormTextInput';
 import { useAuth } from '@/src/hooks/useAuth';
-import { useFieldError } from '@/src/hooks/useTranslatedErrors';
 import {
   changeEmailSchema,
   profileSchema,
@@ -27,7 +26,6 @@ type NoticeState = { tone: 'error' | 'success'; key: string } | null;
 
 export default function EditProfileScreen() {
   const { t } = useTranslation();
-  const fieldError = useFieldError();
   const { user, profile, saveProfile, changeEmail } = useAuth();
   const [notice, setNotice] = useState<NoticeState>(null);
   const [photoBusy, setPhotoBusy] = useState<'choose' | 'remove' | null>(null);
@@ -35,7 +33,7 @@ export default function EditProfileScreen() {
   const {
     control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<ProfileInput>({
     resolver: zodResolver(profileSchema),
     defaultValues: { displayName: profile?.display_name ?? '' },
@@ -158,44 +156,28 @@ export default function EditProfileScreen() {
           ) : null}
         </View>
 
-        <Controller
+        <FormTextInput
           control={control}
           name="displayName"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextInput
-              label={t('auth.displayName')}
-              autoComplete="name"
-              textContentType="name"
-              maxLength={80}
-              returnKeyType="done"
-              onBlur={onBlur}
-              onChangeText={onChange}
-              onSubmitEditing={() => handleSubmit(onSubmit)()}
-              value={value}
-              error={fieldError(errors.displayName)}
-            />
-          )}
+          label={t('auth.displayName')}
+          autoComplete="name"
+          textContentType="name"
+          maxLength={80}
+          returnKeyType="done"
+          onSubmitEditing={() => handleSubmit(onSubmit)()}
         />
 
-        <Controller
+        <FormTextInput
           control={emailForm.control}
           name="email"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextInput
-              label={t('auth.email')}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              textContentType="emailAddress"
-              keyboardType="email-address"
-              returnKeyType="done"
-              onBlur={onBlur}
-              onChangeText={onChange}
-              onSubmitEditing={() => emailForm.handleSubmit(onChangeEmail)()}
-              value={value}
-              error={fieldError(emailForm.formState.errors.email)}
-            />
-          )}
+          label={t('auth.email')}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
+          keyboardType="email-address"
+          returnKeyType="done"
+          onSubmitEditing={() => emailForm.handleSubmit(onChangeEmail)()}
         />
         {user?.email ? (
           <Text secondary variant="bodySmall">
