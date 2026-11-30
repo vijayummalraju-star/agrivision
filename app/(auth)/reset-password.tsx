@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TextInput as RNTextInput, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -10,9 +10,9 @@ import { Loading } from '@/src/components/ui/Loading';
 import { Notice } from '@/src/components/ui/Notice';
 import { Screen } from '@/src/components/ui/Screen';
 import { Text } from '@/src/components/ui/Text';
-import { TextInput } from '@/src/components/ui/TextInput';
+import { FormTextInput } from '@/src/components/ui/FormTextInput';
+import { NewPasswordFields } from '@/src/components/auth/NewPasswordFields';
 import { useAuthLink } from '@/src/hooks/useAuthLink';
-import { useFieldError } from '@/src/hooks/useTranslatedErrors';
 import {
   resetPasswordSchema,
   verifyOtpSchema,
@@ -48,19 +48,17 @@ export default function ResetPasswordScreen() {
 
 function NewPasswordForm() {
   const { t } = useTranslation();
-  const fieldError = useFieldError();
   const [failureKey, setFailureKey] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const {
     control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<ResetPasswordInput>({
     resolver: zodResolver(resetPasswordSchema),
     defaultValues: { password: '', confirmPassword: '' },
   });
   const passwordRef = useRef<ComponentRef<typeof RNTextInput>>(null);
-  const confirmRef = useRef<ComponentRef<typeof RNTextInput>>(null);
 
   const onSubmit = async (values: ResetPasswordInput) => {
     setFailureKey(null);
@@ -100,47 +98,11 @@ function NewPasswordForm() {
     >
       <View style={styles.form}>
         <Text secondary>{t('auth.resetBody')}</Text>
-        <Controller
+        <NewPasswordFields
           control={control}
-          name="password"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextInput
-              ref={passwordRef}
-              label={t('auth.newPassword')}
-              hint={t('auth.passwordHint')}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="new-password"
-              textContentType="newPassword"
-              returnKeyType="next"
-              blurOnSubmit={false}
-              onSubmitEditing={() => confirmRef.current?.focus()}
-              onBlur={onBlur}
-              onChangeText={onChange}
-              value={value}
-              error={fieldError(errors.password)}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="confirmPassword"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextInput
-              ref={confirmRef}
-              label={t('auth.confirmPassword')}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="new-password"
-              textContentType="newPassword"
-              returnKeyType="go"
-              onBlur={onBlur}
-              onChangeText={onChange}
-              onSubmitEditing={() => handleSubmit(onSubmit)()}
-              value={value}
-              error={fieldError(errors.confirmPassword)}
-            />
-          )}
+          label={t('auth.newPassword')}
+          passwordRef={passwordRef}
+          onSubmit={() => handleSubmit(onSubmit)()}
         />
       </View>
     </Screen>
@@ -149,7 +111,6 @@ function NewPasswordForm() {
 
 function RecoveryCodeForm({ linkErrorKey }: { linkErrorKey: string | null }) {
   const { t } = useTranslation();
-  const fieldError = useFieldError();
   const params = useLocalSearchParams<{ email?: string }>();
   const [failureKey, setFailureKey] = useState<string | null>(null);
   const emailRef = useRef<ComponentRef<typeof RNTextInput>>(null);
@@ -157,7 +118,7 @@ function RecoveryCodeForm({ linkErrorKey }: { linkErrorKey: string | null }) {
   const {
     control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<VerifyOtpInput>({
     resolver: zodResolver(verifyOtpSchema),
     defaultValues: { email: typeof params.email === 'string' ? params.email : '', token: '' },
@@ -196,45 +157,29 @@ function RecoveryCodeForm({ linkErrorKey }: { linkErrorKey: string | null }) {
         <Text secondary variant="bodySmall">
           {t('auth.codeBody')}
         </Text>
-        <Controller
+        <FormTextInput
           control={control}
           name="email"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextInput
-              ref={emailRef}
-              label={t('auth.email')}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              returnKeyType="next"
-              blurOnSubmit={false}
-              onSubmitEditing={() => tokenRef.current?.focus()}
-              onBlur={onBlur}
-              onChangeText={onChange}
-              value={value}
-              error={fieldError(errors.email)}
-            />
-          )}
+          ref={emailRef}
+          label={t('auth.email')}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => tokenRef.current?.focus()}
         />
-        <Controller
+        <FormTextInput
           control={control}
           name="token"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextInput
-              ref={tokenRef}
-              label={t('auth.code')}
-              keyboardType="number-pad"
-              autoComplete="one-time-code"
-              textContentType="oneTimeCode"
-              maxLength={8}
-              returnKeyType="done"
-              onBlur={onBlur}
-              onChangeText={onChange}
-              onSubmitEditing={() => handleSubmit(onSubmit)()}
-              value={value}
-              error={fieldError(errors.token)}
-            />
-          )}
+          ref={tokenRef}
+          label={t('auth.code')}
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          maxLength={8}
+          returnKeyType="done"
+          onSubmitEditing={() => handleSubmit(onSubmit)()}
         />
         <LinkText label={t('auth.sendAgain')} onPress={() => router.replace('/(auth)/forgot-password')} />
         <LinkText label={t('auth.backToLogin')} onPress={() => router.replace('/(auth)/login')} />
