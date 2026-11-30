@@ -1,3 +1,4 @@
+import { isAuthError } from '@supabase/supabase-js';
 import { EdgeFunctionError } from '@/src/services/functionErrors';
 import { ImageValidationError } from '@/src/services/imageRules';
 
@@ -52,7 +53,28 @@ const AUTH_CODE_KEYS: Record<string, string> = {
   session_expired: 'errors.sessionExpired',
   refresh_token_not_found: 'errors.sessionExpired',
   signup_disabled: 'errors.signupDisabled',
+  email_provider_disabled: 'errors.signInMethodDisabled',
+  provider_disabled: 'errors.signInMethodDisabled',
+  oauth_provider_not_supported: 'errors.signInMethodDisabled',
+  user_banned: 'errors.accountBlocked',
+  provider_email_needs_verification: 'errors.emailNotConfirmed',
+  email_address_not_authorized: 'errors.resendFailed',
+  unexpected_failure: 'errors.server',
+  request_timeout: 'errors.server',
+  hook_timeout: 'errors.server',
+  hook_timeout_after_retry: 'errors.server',
 };
+
+const loggedAuthCodes = new Set<string>();
+
+/** Development builds only: shows the cause of an unmapped Auth error in Metro, with emails masked. */
+function logUnmappedAuthError(error: unknown): void {
+  if (!__DEV__ || !isAuthError(error)) return;
+  const code = error.code ?? error.name;
+  if (loggedAuthCodes.has(code)) return;
+  loggedAuthCodes.add(code);
+  console.warn('Unmapped auth error', code, error.message.replace(/[^\s"]+@[^\s"]+/g, '<email>'));
+}
 
 function isPkceVerifierMissing(error: unknown): boolean {
   return (error as { name?: unknown } | null)?.name === 'AuthPKCECodeVerifierMissingError';
@@ -87,6 +109,7 @@ export function errorMessageKey(error: unknown, fallback = 'errors.generic'): st
   if (isPkceVerifierMissing(error)) return 'errors.linkWrongDevice';
 
   if (isNetworkFailure(error)) return 'errors.network';
+  logUnmappedAuthError(error);
 
   const message = (error as { message?: unknown } | null)?.message;
   if (typeof message === 'string' && /^(errors|validation)\.[a-zA-Z]+$/.test(message)) {
