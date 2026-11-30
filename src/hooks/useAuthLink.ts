@@ -83,11 +83,12 @@ export function useAuthLink(): AuthLinkState {
         listeners.forEach((notify) => notify(liveNext));
       })
       .catch((error: unknown) => {
-        const errState: AuthLinkState = {
-          status: 'error',
-          errorKey: errorMessageKey(error, 'errors.linkInvalid'),
-        };
-        processedLinks.set(url, { status: 'done', result: errState });
+        // A code already exchanged on this device (e.g. by signInWithGoogle) cannot be reused; the session it made stands.
+        const signedIn = Boolean(useAuthStore.getState().session);
+        const errState: AuthLinkState = signedIn
+          ? { status: 'signedIn' }
+          : { status: 'error', errorKey: errorMessageKey(error, 'errors.linkInvalid') };
+        processedLinks.set(url, { status: 'done', result: signedIn ? { status: 'idle' } : errState });
         listeners.forEach((notify) => notify(errState));
       });
 
