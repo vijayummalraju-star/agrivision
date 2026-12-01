@@ -4,7 +4,7 @@
 Scan. Detect. Protect.</p>
 
 <p align="center">
-  <a href="https://github.com/vijayummalraju-star/agrivision/releases"><strong>Android releases</strong></a>
+  <a href="https://github.com/vijayummalraju-star/agrivision/releases/download/v1.0.0/AgriVision-AI-v1.0.0.apk"><strong>⬇ Download Android APK</strong></a>
   · <a href="#run-from-source">Run from source</a>
   · <a href="#docs">Project docs</a>
 </p>
@@ -34,7 +34,9 @@ Take a photo of a plant to explore visible signs of common diseases and get educ
 
 ## Android download
 
-Visit [GitHub Releases](https://github.com/vijayummalraju-star/agrivision/releases) for published APKs. Under **Assets**, download the `.apk` file and open it on your Android phone to install.
+**[Download AgriVision AI v1.0.0 for Android](https://github.com/vijayummalraju-star/agrivision/releases/download/v1.0.0/AgriVision-AI-v1.0.0.apk)** · [Release notes and SHA-256](https://github.com/vijayummalraju-star/agrivision/releases/tag/v1.0.0)
+
+Open the downloaded APK on your Android phone to install AgriVision AI.
 
 ## Run from source
 
