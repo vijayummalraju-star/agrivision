@@ -1,34 +1,44 @@
-# AgriVision AI — Smart Plant Health Assistant
+<h1 align="center">🌱 AgriVision AI</h1>
 
-**Scan. Detect. Protect.**
+<p align="center"><strong>Smart Plant Health Assistant</strong><br>
+Scan. Detect. Protect.</p>
 
-Educational plant health guidance for farmers and gardeners.  
-This app is **not** a lab diagnosis and does **not** replace local agricultural experts.
+<p align="center">
+  <a href="https://github.com/vijayummalraju-star/agrivision/releases"><strong>Android releases</strong></a>
+  · <a href="#run-from-source">Run from source</a>
+  · <a href="#docs">Project docs</a>
+</p>
 
-## What you get
+<p align="center">
+  <img alt="Platform: Android" src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white">
+  <img alt="Built with Expo" src="https://img.shields.io/badge/Mobile-Expo-111827?style=flat-square&logo=expo">
+  <img alt="Backend: Supabase" src="https://img.shields.io/badge/Backend-Supabase-16865B?style=flat-square&logo=supabase&logoColor=white">
+</p>
 
-- Expo (React Native) Android-first mobile app with TypeScript
-- Supabase Auth, database, private photo storage, Edge Functions
-- AI plant scan via OpenAI or Gemini (keys stay on the server)
-- My Plants, scan history with search, disease library, plant assistant chat, local reminders
-- English, Telugu, and Hindi (the disease library text itself is English only for now)
-- Works offline for reading saved information; photos taken offline are sent later
-- Demo mode for UI preview without AI keys (always labelled as demo)
+---
 
-### Current status
+Take a photo of a plant to explore visible signs of common diseases and get educational care guidance. AgriVision AI is designed for farmers and gardeners.
 
-- The November 18 automated test results are in [development progress](docs/development-progress.md).
-- Profile photos, email changes, Google sign-in, and home-screen language switching are implemented.
-  Google sign-in requires the Google provider and app redirect URLs to be configured in Supabase.
-- Check the live project's migrations, Edge Functions, and redirect URLs against the
-  [deployment checklist](docs/deployment-checklist.md) before testing against it.
-- Physical Android verification is pending for signed-in scans, auth links, Google sign-in,
-  reminders, and account deletion.
-- `eas.json` defines an Android preview APK profile. See the
-  [EAS Build setup](docs/deployment-checklist.md#6-eas-build-optional--needs-expo-account).
-- The privacy policy and terms inside the app are drafts and need the owner's review.
+> Scan results are educational. Consult a local agricultural expert for diagnosis and treatment decisions.
 
-## Quick start (Windows + Cursor beginner)
+## What you can do
+
+| Feature | How it helps |
+| --- | --- |
+| 📷 **Scan a plant** | Photograph visible symptoms and see possible issues and care suggestions. |
+| 🌿 **Track your plants** | Keep a plant collection and find earlier results in your searchable scan history. |
+| 📚 **Learn about diseases** | Browse the disease library or ask the plant assistant a question. |
+| 🔔 **Set reminders** | Schedule plant care reminders on your phone. |
+| 📶 **Keep working offline** | Read saved information and queue photos for upload when you reconnect. |
+| 🌐 **Choose your language** | Use the app in English, Telugu, or Hindi. Disease library entries are currently in English. |
+
+## Android download
+
+Visit [GitHub Releases](https://github.com/vijayummalraju-star/agrivision/releases) for published APKs. Under **Assets**, download the `.apk` file and open it on your Android phone to install.
+
+## Run from source
+
+The app uses Expo, React Native, and TypeScript. Supabase provides authentication, private photo storage, the database, and Edge Functions for OpenAI or Gemini.
 
 ### 1. Install tools
 
@@ -39,7 +49,7 @@ This app is **not** a lab diagnosis and does **not** replace local agricultural 
 
 ### 2. Install project packages
 
-Open a terminal in this folder (`C:\Users\yashwitha\agri`) and run:
+Open a terminal in the repository folder and run:
 
 ```bash
 npm install
@@ -157,6 +167,10 @@ Full step-by-step: **`docs/deployment-checklist.md`**. AI keys go only in Supaba
 | `src/services/` | Supabase calls, image rules, offline queue, cache, notifications |
 | `src/i18n/locales/` | `en.json`, `te.json`, `hi.json` — add a key to all three or the tests fail |
 | `src/utils/errors.ts` | Turns server error codes into translated messages |
+
+## Project status
+
+See the [development progress](docs/development-progress.md) and [deployment checklist](docs/deployment-checklist.md) for the verification status, Google sign-in setup, and EAS preview build instructions. Signed-in scans, authentication links, Google sign-in, reminders, and account deletion still require physical Android verification according to the project notes. The in-app privacy policy and terms are drafts.
 
 ## Docs
 
