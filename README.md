@@ -4,6 +4,10 @@
 Scan. Detect. Protect.</p>
 
 <p align="center">
+  <img src="docs/assets/plant-scan.svg" alt="A glowing scan line sweeps across a green seedling" width="880">
+</p>
+
+<p align="center">
   <a href="https://github.com/vijayummalraju-star/agrivision/releases/download/v1.0.0/AgriVision-AI-v1.0.0.apk"><strong>⬇ Download Android APK</strong></a>
   · <a href="#run-from-source">Run from source</a>
   · <a href="#docs">Project docs</a>
