@@ -9,7 +9,9 @@ Scan. Detect. Protect.</p>
 
 <p align="center">
   <a href="https://github.com/vijayummalraju-star/agrivision/releases/download/v1.0.0/AgriVision-AI-v1.0.0.apk"><strong>⬇ Download Android APK</strong></a>
-  · <a href="#run-from-source">Run from source</a>
+  · <a href="#what-you-can-do">Features</a>
+  · <a href="#run-from-source">Developer setup</a>
+  · <a href="#safety--privacy">Privacy</a>
   · <a href="#docs">Project docs</a>
 </p>
 
@@ -27,6 +29,8 @@ Take a photo of a plant to explore visible signs of common diseases and get educ
 
 ## What you can do
 
+<p align="center"><img src="docs/assets/readme-features.svg" alt="" width="880" height="86"></p>
+
 | Feature | How it helps |
 | --- | --- |
 | 📷 **Scan a plant** | Photograph visible symptoms and see possible issues and care suggestions. |
@@ -38,11 +42,15 @@ Take a photo of a plant to explore visible signs of common diseases and get educ
 
 ## Android download
 
+<p align="center"><img src="docs/assets/readme-android.svg" alt="" width="880" height="86"></p>
+
 **[Download AgriVision AI v1.0.0 for Android](https://github.com/vijayummalraju-star/agrivision/releases/download/v1.0.0/AgriVision-AI-v1.0.0.apk)** · [Release notes and SHA-256](https://github.com/vijayummalraju-star/agrivision/releases/tag/v1.0.0)
 
 Open the downloaded APK on your Android phone to install AgriVision AI.
 
 ## Run from source
+
+<p align="center"><img src="docs/assets/readme-developer.svg" alt="" width="880" height="86"></p>
 
 The app uses Expo, React Native, and TypeScript. Supabase provides authentication, private photo storage, the database, and Edge Functions for OpenAI or Gemini.
 
@@ -156,6 +164,8 @@ Full step-by-step: **`docs/deployment-checklist.md`**. AI keys go only in Supaba
 
 ## Safety & privacy
 
+<p align="center"><img src="docs/assets/readme-privacy.svg" alt="" width="880" height="86"></p>
+
 - Plant photos are private per user (RLS + private storage)
 - Scan results include an educational disclaimer
 - No confidence percentages are invented for diagnoses
@@ -179,6 +189,8 @@ Full step-by-step: **`docs/deployment-checklist.md`**. AI keys go only in Supaba
 See the [development progress](docs/development-progress.md) and [deployment checklist](docs/deployment-checklist.md) for the verification status, Google sign-in setup, and EAS preview build instructions. Signed-in scans, authentication links, Google sign-in, reminders, and account deletion still require physical Android verification according to the project notes. The in-app privacy policy and terms are drafts.
 
 ## Docs
+
+<p align="center"><img src="docs/assets/readme-docs.svg" alt="" width="880" height="86"></p>
 
 - [Architecture](docs/architecture.md)
 - [Progress checklist](docs/development-progress.md)
