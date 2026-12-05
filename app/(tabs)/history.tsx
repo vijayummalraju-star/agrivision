@@ -22,6 +22,7 @@ import { useDeleteScan, useScanHistory } from '@/src/hooks/useScans';
 import { useTheme } from '@/src/hooks/useTheme';
 import { asDraftErrorKey, type OfflineQueueItem } from '@/src/services/offline';
 import type { ScanFilter } from '@/src/services/scans';
+import { useAuthStore } from '@/src/store/authStore';
 import { useOfflineStore } from '@/src/store/offlineStore';
 import { spacing } from '@/src/theme';
 import type { Scan } from '@/src/types/database';
@@ -39,7 +40,8 @@ export default function HistoryTab() {
   const debouncedSearch = useDebouncedValue(search);
   const history = useScanHistory({ search: debouncedSearch, filter });
   const remove = useDeleteScan();
-  const drafts = useOfflineStore((s) => s.queue);
+  const userId = useAuthStore((state) => state.user?.id);
+  const drafts = useOfflineStore((s) => s.queue).filter((draft) => draft.userId === userId);
   const syncing = useOfflineStore((s) => s.syncing);
   const [deleteErrorKey, setDeleteErrorKey] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
