@@ -189,10 +189,17 @@ export async function analyzePlantFromImage(
     userNotes?: string;
     cropType?: string;
     locale?: LocaleCode;
+    /** Path of an earlier upload of this photo; the server reuses its scan. */
+    storagePath?: string;
   },
-  options: { onStage?: (stage: ScanStage) => void; signal?: AbortSignal } = {},
+  options: {
+    onStage?: (stage: ScanStage) => void;
+    signal?: AbortSignal;
+    /** Gets the new upload's path to pass back on retry, and null once it is removed. */
+    onUploaded?: (storagePath: string | null) => void | Promise<void>;
+  } = {},
 ): Promise<AnalyzePlantInvokeResult> {
-  const { onStage, signal } = options;
+  const { onStage, signal, onUploaded } = options;
   const checkCancelled = () => {
     if (signal?.aborted) throw new ScanCancelledError();
   };
@@ -202,16 +209,21 @@ export async function analyzePlantFromImage(
     return demoAnalysis();
   }
 
-  const prepared = await validateAndCompressImage({
-    uri: params.localUri,
-    mimeType: params.mimeType,
-    width: params.width,
-    height: params.height,
-  });
-  checkCancelled();
+  const reused = Boolean(params.storagePath);
+  let storagePath = params.storagePath;
+  if (!storagePath) {
+    const prepared = await validateAndCompressImage({
+      uri: params.localUri,
+      mimeType: params.mimeType,
+      width: params.width,
+      height: params.height,
+    });
+    checkCancelled();
 
-  onStage?.('uploading');
-  const storagePath = await uploadPlantImage(params.userId, prepared);
+    onStage?.('uploading');
+    storagePath = await uploadPlantImage(params.userId, prepared);
+    await onUploaded?.(storagePath);
+  }
 
   // Once the request is sent the server may have created the scan, even if the
   // user cancels; from then on the image belongs to that scan.
@@ -231,10 +243,16 @@ export async function analyzePlantFromImage(
       signal,
     );
   } catch (error) {
+    // A reused path may already belong to a scan from an earlier try whose reply
+    // was lost (a 429 then leaves that scan in place), so its photo is kept.
     const noScan =
-      (error instanceof EdgeFunctionError && error.code !== null && NO_SCAN_CREATED.has(error.code)) ||
-      (error instanceof ScanCancelledError && !requestSent);
-    if (noScan) await removePlantImage(storagePath);
+      !reused &&
+      ((error instanceof EdgeFunctionError && error.code !== null && NO_SCAN_CREATED.has(error.code)) ||
+        (error instanceof ScanCancelledError && !requestSent));
+    if (noScan) {
+      await removePlantImage(storagePath);
+      await onUploaded?.(null);
+    }
     throw error;
   }
 }

@@ -134,7 +134,7 @@ function sanitizeProviderText(raw: string): string {
     .replace(/AIza[0-9A-Za-z_-]{8,}/g, "[redacted]")
     .replace(/\bsk-[A-Za-z0-9]{8,}/g, "[redacted]")
     .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[redacted]")
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
+    .replace(/[\w.%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}/g, "[redacted]")
     .replace(/[A-Za-z0-9+/]{60,}={0,2}/g, "[redacted]")
     .replace(/\s+/g, " ")
     .trim()
@@ -322,7 +322,7 @@ export function parseAnalyzeJson(raw: string | null | undefined): AnalyzePlantRe
   if (typeof raw !== "string" || raw.trim() === "") {
     throw new AiProviderError("AI_INVALID_RESPONSE", "Empty model response");
   }
-  const text = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const text = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trimEnd();
 
   let parsed: unknown;
   try {

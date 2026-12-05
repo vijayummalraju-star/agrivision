@@ -40,6 +40,7 @@ npm test
 npm run test:db
 npm run typecheck:edge
 npm run test:edge
+npm run security
 npx expo-doctor
 ```
 

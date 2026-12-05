@@ -19,6 +19,8 @@ type ScanSessionState = {
   cropType: string | null;
   userNotes: string;
   lastResult: AnalyzePlantInvokeResult | null;
+  /** Storage path of this photo's upload, sent again on retry so no second scan is made. */
+  uploadedPath: string | null;
   /** True after a draft is saved, so the empty preview does not open the Scan tab. */
   holdRoute: boolean;
   setPending: (photo: PendingPhoto) => void;
@@ -26,6 +28,7 @@ type ScanSessionState = {
   setCropType: (cropType: string | null) => void;
   setNotes: (notes: string) => void;
   setLastResult: (result: AnalyzePlantInvokeResult) => void;
+  setUploadedPath: (path: string | null) => void;
   clear: () => void;
   /** Clears the photo and keeps the preview from redirecting while it unmounts. */
   finishAndLeave: () => void;
@@ -40,6 +43,7 @@ const empty = {
   cropType: null,
   userNotes: '',
   lastResult: null,
+  uploadedPath: null,
   holdRoute: false,
 };
 
@@ -53,11 +57,14 @@ export const useScanSessionStore = create<ScanSessionState>((set) => ({
       height: photo.height ?? null,
       userNotes: '',
       lastResult: null,
+      uploadedPath: null,
     }),
-  setPlantId: (plantId) => set({ plantId }),
-  setCropType: (cropType) => set({ cropType }),
-  setNotes: (userNotes) => set({ userNotes }),
+  // A changed request must not reuse the scan made for the old one.
+  setPlantId: (plantId) => set({ plantId, uploadedPath: null }),
+  setCropType: (cropType) => set({ cropType, uploadedPath: null }),
+  setNotes: (userNotes) => set({ userNotes, uploadedPath: null }),
   setLastResult: (lastResult) => set({ lastResult }),
+  setUploadedPath: (uploadedPath) => set({ uploadedPath }),
   clear: () => set({ ...empty }),
   finishAndLeave: () => set({ ...empty, holdRoute: true }),
 }));
