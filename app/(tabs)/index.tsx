@@ -8,6 +8,7 @@ import { pushOnce } from '@/src/components/navigation/pushOnce';
 import { PlantCard } from '@/src/components/plants/PlantCard';
 import { PhotoButtons } from '@/src/components/scan/PhotoButtons';
 import { ScanCard } from '@/src/components/scan/ScanCard';
+import { AgriVisionLogo } from '@/src/components/ui/AgriVisionLogo';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
 import { ChipGroup } from '@/src/components/ui/ChipGroup';
@@ -78,11 +79,14 @@ export default function HomeTab() {
         />
       }
     >
-      <View>
-        <Text variant="display">
-          {name ? t('home.greetingName', { name }) : t('home.greeting')}
-        </Text>
-        <Text secondary>{t('app.tagline')}</Text>
+      <View style={styles.header}>
+        <AgriVisionLogo />
+        <View style={styles.headerText}>
+          <Text variant="display">
+            {name ? t('home.greetingName', { name }) : t('home.greeting')}
+          </Text>
+          <Text secondary>{t('app.tagline')}</Text>
+        </View>
       </View>
 
       <Card>
@@ -238,6 +242,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  headerText: { flex: 1, minWidth: 0 },
   stats: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
   stat: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.sm },
   statText: { textAlign: 'center' },
