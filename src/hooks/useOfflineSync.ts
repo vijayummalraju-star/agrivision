@@ -13,8 +13,11 @@ import { classifyOfflineScanError } from '@/src/services/offlineSyncPolicy';
 import { errorMessageKey } from '@/src/utils/errors';
 import { queryClient } from '@/src/services/queryClient';
 import { analyzePlantFromImage } from '@/src/services/scans';
+import { hasScanConsent } from '@/src/services/scanConsent';
+import { EdgeFunctionError } from '@/src/services/functionErrors';
 import { useAuthStore } from '@/src/store/authStore';
 import { useOfflineStore } from '@/src/store/offlineStore';
+import { getCurrentScanOwner, isCurrentScanOwner } from '@/src/store/scanSessionStore';
 import { cropEnglishName } from '@/src/constants/crops';
 import { scanKeys } from '@/src/hooks/useScans';
 
@@ -28,16 +31,18 @@ export function useOfflineSync(enabled = true) {
   const { isConnected } = useNetwork();
   const locale = useLocale();
   const userId = useAuthStore((s) => s.user?.id);
+  const profileConsent = useAuthStore((s) => s.profile?.ai_consent_at);
   const queueLength = useOfflineStore((s) => s.queue.length);
   const [retryNonce, setRetryNonce] = useState(0);
   const running = useRef(false);
-  const retryLater = useRef(false);
+  const worker = useRef<AbortController | null>(null);
   const mounted = useRef(true);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      worker.current?.abort();
     };
   }, []);
 
@@ -48,14 +53,22 @@ export function useOfflineSync(enabled = true) {
 
   useEffect(() => {
     // Demo mode never uploads, so drafts are kept until real mode is used.
-    if (!enabled || !isConnected || !userId || queueLength === 0) return;
+    if (!enabled || !isConnected || !userId || !profileConsent || queueLength === 0) return;
     if (APP_CONFIG.demoMode || running.current) return;
 
+    const owner = getCurrentScanOwner();
+    if (!owner || owner.userId !== userId) return;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
     const sync = async () => {
       running.current = true;
-      retryLater.current = false;
+      let retryLater = false;
+      const abort = new AbortController();
+      worker.current = abort;
+      const isCurrent = () => !abort.signal.aborted && isCurrentScanOwner(owner) && hasScanConsent(userId);
+      const unsubscribe = useAuthStore.subscribe(() => {
+        if (!isCurrent()) abort.abort();
+      });
       const offline = useOfflineStore.getState();
       offline.setSyncing(true);
       let uploaded = 0;
@@ -83,7 +96,10 @@ export function useOfflineSync(enabled = true) {
               storagePath: item.storagePath,
             },
             {
+              signal: abort.signal,
+              isCurrent,
               onUploaded: async (storagePath) => {
+                if (!isCurrent()) return;
                 item.storagePath = storagePath ?? undefined;
                 await setOfflineStoragePath(item.id, storagePath);
               },
@@ -91,7 +107,7 @@ export function useOfflineSync(enabled = true) {
           );
 
         for (const item of queue) {
-          if (useAuthStore.getState().user?.id !== userId) break;
+          if (!isCurrent()) break;
           if (item.syncError) continue;
 
           if (!localImageExists(item.localUri)) {
@@ -103,14 +119,21 @@ export function useOfflineSync(enabled = true) {
             uploaded += 1;
             await finish(item.id, item.localUri);
           } catch (error) {
+            if (!isCurrent()) break;
+            if (error instanceof EdgeFunctionError && error.code === 'CONSENT_REQUIRED') {
+              const { profile } = useAuthStore.getState();
+              if (profile?.id === userId) useAuthStore.getState().setProfile({ ...profile, ai_consent_at: null });
+              break;
+            }
             const decision = classifyOfflineScanError(error, Boolean(item.plantId));
             if (decision === 'retry-without-plant') {
-              if (useAuthStore.getState().user?.id !== userId) break;
+              if (!isCurrent()) break;
               try {
                 await send(item, undefined);
                 uploaded += 1;
                 await finish(item.id, item.localUri);
               } catch (again) {
+                if (!isCurrent()) break;
                 const second = classifyOfflineScanError(again, false);
                 if (second === 'drop') {
                   uploaded += 1;
@@ -118,7 +141,7 @@ export function useOfflineSync(enabled = true) {
                 } else if (second === 'stop-retrying') {
                   await hold(item.id, again);
                 } else {
-                  retryLater.current = true;
+                  retryLater = true;
                   break;
                 }
               }
@@ -137,20 +160,26 @@ export function useOfflineSync(enabled = true) {
             }
             // Network, rate limit, or a temporary server problem: try again later.
             // Stop this pass so the rest of the queue is not sent into the same failure.
-            retryLater.current = true;
+            retryLater = true;
             break;
           }
         }
       } catch {
         // The queue could not be read; try again on the next connection change.
       } finally {
+        unsubscribe();
+        if (worker.current === abort) worker.current = null;
         if (uploaded > 0) void queryClient.invalidateQueries({ queryKey: scanKeys.all });
         if (useAuthStore.getState().user?.id === userId) {
           await offline.refreshQueue(userId).catch(() => undefined);
         }
         offline.setSyncing(false);
         running.current = false;
-        if (mounted.current && retryLater.current) {
+        if (mounted.current && abort.signal.aborted &&
+            hasScanConsent(useAuthStore.getState().user?.id)) {
+          setRetryNonce((nonce) => nonce + 1);
+        }
+        if (mounted.current && retryLater && !abort.signal.aborted) {
           // A connection that stays up does not change the effect inputs, so
           // without this timer a rate limit or a dropped request waits forever.
           retryTimer = setTimeout(() => {
@@ -171,5 +200,5 @@ export function useOfflineSync(enabled = true) {
     // queueLength is read only to start a pass when the first draft appears.
     // retryNonce starts the next pass after a temporary failure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, isConnected, userId, locale, queueLength === 0, retryNonce]);
+  }, [enabled, isConnected, userId, profileConsent, locale, queueLength === 0, retryNonce]);
 }

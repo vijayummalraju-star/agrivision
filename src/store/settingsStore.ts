@@ -10,16 +10,9 @@ type SettingsState = {
   /** Null until the user picks a language; the device language is used until then. */
   locale: LocaleCode | null;
   notificationsEnabled: boolean;
-  /**
-   * When each account on this device agreed to AI processing of photos.
-   * Kept here so the answer is known offline; also saved to profiles.ai_consent_at.
-   */
-  aiConsent: Record<string, string>;
   setThemePreference: (value: ThemePreference) => void;
   setLocale: (value: LocaleCode) => void;
   setNotificationsEnabled: (value: boolean) => void;
-  setAiConsent: (userId: string, at: string) => void;
-  clearAiConsent: (userId: string) => void;
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -28,21 +21,23 @@ export const useSettingsStore = create<SettingsState>()(
       themePreference: 'system',
       locale: null,
       notificationsEnabled: true,
-      aiConsent: {},
       setThemePreference: (themePreference) => set({ themePreference }),
       setLocale: (locale) => set({ locale }),
       setNotificationsEnabled: (notificationsEnabled) => set({ notificationsEnabled }),
-      setAiConsent: (userId, at) =>
-        set((state) => ({ aiConsent: { ...state.aiConsent, [userId]: at } })),
-      clearAiConsent: (userId) =>
-        set((state) => {
-          const next = { ...state.aiConsent };
-          delete next[userId];
-          return { aiConsent: next };
-        }),
     }),
     {
       name: 'agrivision-settings',
+      // Historical versions persisted consent locally; never hydrate that cache.
+      partialize: ({ themePreference, locale, notificationsEnabled }) => ({
+        themePreference,
+        locale,
+        notificationsEnabled,
+      }),
+      version: 1,
+      migrate: (previous) => {
+        const { themePreference, locale, notificationsEnabled } = previous as Partial<SettingsState>;
+        return { themePreference, locale, notificationsEnabled };
+      },
       storage: createJSONStorage(() => AsyncStorage),
     },
   ),

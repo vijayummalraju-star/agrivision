@@ -2,7 +2,6 @@ import { renderHook, waitFor } from '@testing-library/react-native';
 import { AuthPKCECodeVerifierMissingError } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { router, useSegments } from 'expo-router';
 import { resetProcessedAuthLinks, useAuthLink } from '@/src/hooks/useAuthLink';
 import {
   createSessionFromLink,
@@ -24,11 +23,6 @@ jest.mock('expo-linking', () => ({
 jest.mock('expo-web-browser', () => ({
   openAuthSessionAsync: jest.fn(),
   maybeCompleteAuthSession: jest.fn(),
-}));
-
-jest.mock('expo-router', () => ({
-  router: { replace: jest.fn() },
-  useSegments: jest.fn(() => ['(auth)', 'login']),
 }));
 
 describe('parseAuthLink', () => {
@@ -273,8 +267,6 @@ describe('isRecoveryAuthLink', () => {
 
 describe('createSessionFromLink & useAuthLink (PKCE-only)', () => {
   const mockUseLinkingURL = Linking.useLinkingURL as jest.Mock;
-  const mockUseSegments = useSegments as jest.Mock;
-  const mockReplace = router.replace as jest.Mock;
 
   let exchangeSpy: jest.SpyInstance;
   let setSessionSpy: jest.SpyInstance;
@@ -284,8 +276,6 @@ describe('createSessionFromLink & useAuthLink (PKCE-only)', () => {
     resetProcessedAuthLinks();
     useAuthStore.getState().reset();
     mockUseLinkingURL.mockReturnValue(null);
-    mockUseSegments.mockReturnValue(['(auth)', 'login']);
-    mockReplace.mockClear();
 
     exchangeSpy = jest.spyOn(supabase.auth, 'exchangeCodeForSession');
     setSessionSpy = jest.spyOn(supabase.auth, 'setSession');
@@ -333,38 +323,36 @@ describe('createSessionFromLink & useAuthLink (PKCE-only)', () => {
     expect(verifyOtpSpy).not.toHaveBeenCalled();
   });
 
-  it('navigates to /(auth)/reset-password when a PKCE recovery link is exchanged from another screen', async () => {
+  it('classifies a link from verified SDK recovery metadata', async () => {
     exchangeSpy.mockResolvedValue({
       data: { user: { id: 'u1' }, session: { access_token: 't' }, redirectType: 'recovery' },
       error: null,
     });
+    await expect(createSessionFromLink('agrivision://login?code=recovery-metadata')).resolves.toBe('recovery');
     mockUseLinkingURL.mockReturnValue('agrivision://login?code=recovery-code-1');
-    mockUseSegments.mockReturnValue(['(auth)', 'login']);
 
     const { result } = await renderHook(() => useAuthLink());
 
     await waitFor(() => {
       expect(result.current).toEqual({ status: 'signedIn' });
     });
-    expect(useAuthStore.getState().passwordRecovery).toBe(true);
-    expect(mockReplace).toHaveBeenCalledWith('/(auth)/reset-password');
+    expect(useAuthStore.getState().passwordRecovery).toBe(false); // Only the SDK event can grant it.
   });
 
-  it('does not re-navigate when already on reset-password', async () => {
+  it('does not infer recovery from the destination when the SDK returns ordinary sign-in', async () => {
     exchangeSpy.mockResolvedValue({
       data: { user: { id: 'u1' }, session: { access_token: 't' }, redirectType: null },
       error: null,
     });
+    await expect(createSessionFromLink('agrivision://reset-password?code=ordinary-metadata')).resolves.toBe('signedIn');
     mockUseLinkingURL.mockReturnValue('agrivision://reset-password?code=recovery-code-2');
-    mockUseSegments.mockReturnValue(['(auth)', 'reset-password']);
 
     const { result } = await renderHook(() => useAuthLink());
 
     await waitFor(() => {
       expect(result.current).toEqual({ status: 'signedIn' });
     });
-    expect(useAuthStore.getState().passwordRecovery).toBe(true);
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().passwordRecovery).toBe(false);
   });
 
   it('surfaces errors.linkWrongDevice when AuthPKCECodeVerifierMissingError occurs', async () => {
@@ -373,7 +361,6 @@ describe('createSessionFromLink & useAuthLink (PKCE-only)', () => {
       error: new AuthPKCECodeVerifierMissingError(),
     });
     mockUseLinkingURL.mockReturnValue('agrivision://reset-password?code=other-device-code');
-    mockUseSegments.mockReturnValue(['(auth)', 'reset-password']);
 
     const { result } = await renderHook(() => useAuthLink());
 

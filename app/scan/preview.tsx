@@ -21,23 +21,21 @@ import { useAiConsent } from '@/src/hooks/useAiConsent';
 import { useNetwork } from '@/src/hooks/useNetwork';
 import { usePlants } from '@/src/hooks/usePlants';
 import { MAX_SCAN_NOTES } from '@/src/schemas/scan';
-import { persistDraftImage } from '@/src/services/image';
+import { deleteLocalImage, persistDraftImage } from '@/src/services/image';
 import { enqueueOfflineScan } from '@/src/services/offline';
-import { useAuthStore } from '@/src/store/authStore';
 import { useOfflineStore } from '@/src/store/offlineStore';
-import { useScanSessionStore } from '@/src/store/scanSessionStore';
+import { isCurrentScanPhoto, type ScanOwner, useScanSessionStore } from '@/src/store/scanSessionStore';
 import { spacing } from '@/src/theme';
 import { errorMessageKey } from '@/src/utils/errors';
 import { cropKeyFromValue } from '@/src/utils/format';
 
 export default function PreviewScreen() {
   const { t } = useTranslation();
-  const userId = useAuthStore((s) => s.user?.id);
   const session = useScanSessionStore();
   const { isConnected } = useNetwork();
   const plants = usePlants();
   const consent = useAiConsent();
-  const [agreed, setAgreed] = useState(false);
+  const [agreedPhoto, setAgreedPhoto] = useState<ScanOwner | null>(null);
   const [consentError, setConsentError] = useState(false);
   const [pendingAction, setPendingAction] = useState<'analyze' | 'draft' | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -64,17 +62,19 @@ export default function PreviewScreen() {
     }, []),
   );
 
-  const uri = session.pendingUri;
-  if (!uri) return session.holdRoute ? null : <ReturnToScanTab />;
+  const { owner, pendingUri: uri } = session;
+  if (!uri || !isCurrentScanPhoto(owner)) return session.holdRoute ? null : <ReturnToScanTab />;
 
   // Demo mode never sends the photo anywhere, so it needs no connection.
   const offline = !isConnected && !APP_CONFIG.demoMode;
   const needsConsent = !consent.hasConsent && !APP_CONFIG.demoMode;
+  const agreed = agreedPhoto === owner;
 
   const cropOptions = CROPS.map((crop) => ({ value: crop.key, label: t(`crops.${crop.key}`) }));
   const plantOptions = (plants.data ?? []).map((plant) => ({ value: plant.id, label: plant.name }));
 
   const choosePlant = (plantId: string | null) => {
+    if (!isCurrentScanPhoto(owner)) return;
     session.setPlantId(plantId);
     const plant = plants.data?.find((item) => item.id === plantId);
     const plantCrop = cropKeyFromValue(plant?.crop_type);
@@ -82,6 +82,7 @@ export default function PreviewScreen() {
   };
 
   const confirmConsent = async (): Promise<boolean> => {
+    if (!isCurrentScanPhoto(owner)) return false;
     if (!needsConsent) return true;
     if (!agreed) {
       setConsentError(true);
@@ -97,7 +98,7 @@ export default function PreviewScreen() {
   };
 
   const analyze = async () => {
-    if (actionLock.current) return;
+    if (actionLock.current || !isCurrentScanPhoto(owner)) return;
     actionLock.current = 'analyze';
     const generation = actionGeneration.current;
     setPendingAction('analyze');
@@ -105,7 +106,7 @@ export default function PreviewScreen() {
     try {
       const agreedToSend = await confirmConsent();
       if (actionGeneration.current !== generation) return;
-      if (!agreedToSend || !mounted.current) {
+      if (!agreedToSend || !mounted.current || !isCurrentScanPhoto(owner)) {
         releaseAction();
         return;
       }
@@ -118,22 +119,23 @@ export default function PreviewScreen() {
   };
 
   const saveDraft = async () => {
-    if (actionLock.current || !userId) return;
+    if (actionLock.current || !isCurrentScanPhoto(owner)) return;
     actionLock.current = 'draft';
     const generation = actionGeneration.current;
+    const canContinue = () =>
+      mounted.current && actionGeneration.current === generation && isCurrentScanPhoto(owner);
     setPendingAction('draft');
     setErrorKey(null);
+    let unsavedPhoto: string | null = null;
     try {
       const agreedToSend = await confirmConsent();
-      if (actionGeneration.current !== generation) return;
-      if (!agreedToSend || !mounted.current) {
-        releaseAction();
-        return;
-      }
+      if (!agreedToSend || !canContinue()) return;
       // Copy the photo into app storage so the draft survives until it is sent.
       const localUri = await persistDraftImage(uri);
+      unsavedPhoto = localUri;
+      if (!canContinue()) return;
       await enqueueOfflineScan({
-        userId,
+        userId: owner.userId,
         localUri,
         mimeType: session.mimeType ?? undefined,
         width: session.width ?? undefined,
@@ -141,17 +143,19 @@ export default function PreviewScreen() {
         plantId: session.plantId ?? undefined,
         userNotes: session.userNotes.trim() || undefined,
         cropType: session.cropType ?? undefined,
-      });
-      await useOfflineStore.getState().refreshQueue(userId);
-      if (actionGeneration.current !== generation || !mounted.current) return;
+      }, canContinue);
+      unsavedPhoto = null;
+      await useOfflineStore.getState().refreshQueue(owner.userId);
+      if (!canContinue()) return;
       session.finishAndLeave();
       // Close the scan screens and show the draft in History.
       router.dismissAll();
       router.navigate('/(tabs)/history');
     } catch (error) {
-      if (actionGeneration.current !== generation) return;
-      if (mounted.current) setErrorKey(errorMessageKey(error, 'errors.draftFailed'));
-      releaseAction();
+      if (canContinue()) setErrorKey(errorMessageKey(error, 'errors.draftFailed'));
+    } finally {
+      if (unsavedPhoto) deleteLocalImage(unsavedPhoto);
+      if (actionGeneration.current === generation) releaseAction();
     }
   };
 
@@ -198,7 +202,7 @@ export default function PreviewScreen() {
         label={t('scan.cropLabel')}
         options={cropOptions}
         value={cropOptions.find((option) => option.value === session.cropType)?.value ?? null}
-        onChange={session.setCropType}
+        onChange={(value) => { if (isCurrentScanPhoto(owner)) session.setCropType(value); }}
         allowNone
       />
 
@@ -217,7 +221,7 @@ export default function PreviewScreen() {
         placeholder={t('scan.notesPlaceholder')}
         hint={t('scan.notesCount', { used: session.userNotes.length, max: MAX_SCAN_NOTES })}
         value={session.userNotes}
-        onChangeText={session.setNotes}
+        onChangeText={(value) => { if (isCurrentScanPhoto(owner)) session.setNotes(value); }}
         multiline
         maxLength={MAX_SCAN_NOTES}
       />
@@ -229,7 +233,7 @@ export default function PreviewScreen() {
           <Checkbox
             checked={agreed}
             onChange={(value) => {
-              setAgreed(value);
+              setAgreedPhoto(value ? owner : null);
               setConsentError(false);
             }}
             label={t('consent.agree')}

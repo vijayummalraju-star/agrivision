@@ -26,6 +26,7 @@ export type OfflineScanDecision = 'retry-later' | 'drop' | 'retry-without-plant'
 export function classifyOfflineScanError(error: unknown, hasPlantLink: boolean): OfflineScanDecision {
   if (error instanceof ImageValidationError) return 'stop-retrying';
   if (!(error instanceof EdgeFunctionError)) return 'retry-later';
+  if (error.code === 'CONSENT_REQUIRED') return 'retry-later';
   if (error.code?.startsWith('AI_')) return 'drop';
   if (error.code === 'PLANT_NOT_FOUND') {
     return hasPlantLink ? 'retry-without-plant' : 'stop-retrying';

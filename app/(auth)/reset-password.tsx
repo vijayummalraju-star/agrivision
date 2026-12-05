@@ -19,7 +19,7 @@ import {
   type ResetPasswordInput,
   type VerifyOtpInput,
 } from '@/src/schemas/auth';
-import { updatePassword, verifyEmailCode } from '@/src/services/auth';
+import { updateRecoveryPassword, verifyEmailCode } from '@/src/services/auth';
 import { useAuthStore } from '@/src/store/authStore';
 import { spacing } from '@/src/theme';
 import { errorMessageKey } from '@/src/utils/errors';
@@ -33,6 +33,7 @@ export default function ResetPasswordScreen() {
   const { t } = useTranslation();
   const link = useAuthLink();
   const signedIn = useAuthStore((s) => Boolean(s.session));
+  const passwordRecovery = useAuthStore((s) => s.passwordRecovery);
 
   if (link.status === 'working' || (link.status === 'signedIn' && !signedIn)) {
     return (
@@ -42,14 +43,14 @@ export default function ResetPasswordScreen() {
     );
   }
 
-  if (signedIn) return <NewPasswordForm />;
+  if (signedIn && passwordRecovery) return <NewPasswordForm />;
+  if (signedIn) return null;
   return <RecoveryCodeForm linkErrorKey={link.status === 'error' ? link.errorKey : null} />;
 }
 
 function NewPasswordForm() {
   const { t } = useTranslation();
   const [failureKey, setFailureKey] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
   const {
     control,
     handleSubmit,
@@ -63,23 +64,11 @@ function NewPasswordForm() {
   const onSubmit = async (values: ResetPasswordInput) => {
     setFailureKey(null);
     try {
-      await updatePassword(values.password);
-      setDone(true);
+      await updateRecoveryPassword(values.password);
     } catch (error) {
       setFailureKey(errorMessageKey(error, 'errors.passwordUpdateFailed'));
     }
   };
-
-  if (done) {
-    return (
-      <Screen
-        scroll
-        footer={<Button title={t('common.continue')} onPress={() => router.replace('/(tabs)')} fullWidth />}
-      >
-        <Notice tone="success" title={t('auth.passwordUpdatedTitle')} message={t('auth.passwordUpdatedBody')} />
-      </Screen>
-    );
-  }
 
   return (
     <Screen

@@ -58,6 +58,7 @@ export interface StoredResult {
 
 /** Persistence used by the handler; backed by the service-role client in production. */
 export interface ScanStore {
+  hasAiConsent(userId: string): Promise<boolean>;
   downloadImage(path: string): Promise<{ bytes: Uint8Array; type: string } | null>;
   findScan(id: string): Promise<ScanRecord | null>;
   findActiveScanByPath(userId: string, path: string): Promise<ScanRecord | null>;
@@ -133,6 +134,17 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
 
       if (!isPathOwnedByUser(storagePath, user.id)) {
         throw new AuthError("Storage path does not belong to user", 403);
+      }
+
+      // Consent comes from the authenticated account's server-side profile, not
+      // from the request or device cache. Do not download or forward a photo
+      // when there is no current grant.
+      if (!(await deps.store.hasAiConsent(user.id))) {
+        return errorResponse(
+          "CONSENT_REQUIRED",
+          403,
+          "AI photo analysis requires consent from this account.",
+        );
       }
 
       const notes = userNotes ? sanitizeUserText(userNotes, 500) : "";

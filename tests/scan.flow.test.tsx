@@ -11,6 +11,8 @@ import { scanPreviewFrame } from '@/src/components/scan/ImagePreview';
 import { openScanTab } from '@/src/components/scan/openScanTab';
 import { PhotoButtons } from '@/src/components/scan/PhotoButtons';
 import { resetPendingPhotoRecovery, usePhotoPicker } from '@/src/hooks/usePhotoPicker';
+import { deleteLocalImage, persistDraftImage } from '@/src/services/image';
+import { enqueueOfflineScan } from '@/src/services/offline';
 import { analyzePlantFromImage } from '@/src/services/scans';
 import { ScanCancelledError } from '@/src/utils/errors';
 import { useAuthStore } from '@/src/store/authStore';
@@ -94,7 +96,21 @@ jest.mock('expo-image-picker', () => ({
 }));
 
 jest.mock('expo-network', () => ({
-  useNetworkState: () => ({ isConnected: true, isInternetReachable: true }),
+  useNetworkState: () => ({
+    isConnected: !(globalThis as { __agriOffline?: boolean }).__agriOffline,
+    isInternetReachable: !(globalThis as { __agriOffline?: boolean }).__agriOffline,
+  }),
+}));
+
+jest.mock('@/src/services/image', () => ({
+  ...jest.requireActual('@/src/services/image'),
+  persistDraftImage: jest.fn(),
+  deleteLocalImage: jest.fn(),
+}));
+
+jest.mock('@/src/services/offline', () => ({
+  ...jest.requireActual('@/src/services/offline'),
+  enqueueOfflineScan: jest.fn(),
 }));
 
 jest.mock('@/src/hooks/usePlants', () => ({
@@ -158,6 +174,7 @@ describe('scan flow', () => {
     useOfflineStore.getState().reset();
     backHandlers.length = 0;
     jest.clearAllMocks();
+    (globalThis as { __agriOffline?: boolean }).__agriOffline = false;
     (globalThis as { __agriConsent?: { hasConsent: boolean; grant: () => Promise<void> } }).__agriConsent = {
       hasConsent: true,
       grant: async () => undefined,
@@ -187,6 +204,7 @@ describe('scan flow', () => {
   });
 
   it('opens the Scan tab instead of stacking another capture screen', () => {
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
     useScanSessionStore.getState().setPending({ uri: 'file://leaf.jpg' });
     openScanTab();
     expect(useScanSessionStore.getState().pendingUri).toBeNull();
@@ -196,6 +214,7 @@ describe('scan flow', () => {
   });
 
   it('ignores a second photo tap while the first picker is still opening', async () => {
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
     jest.mocked(ImagePicker.requestCameraPermissionsAsync).mockImplementation(() => new Promise(() => undefined));
     const { result } = await renderHook(() => usePhotoPicker());
 
@@ -209,7 +228,8 @@ describe('scan flow', () => {
     expect(ImagePicker.launchCameraAsync).not.toHaveBeenCalled();
   });
 
-  it('restores a photo the system camera returned after Android killed the app', async () => {
+  it('discards a recovered camera photo when its starting account cannot be verified', async () => {
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
     jest.mocked(ImagePicker.getPendingResultAsync).mockResolvedValue({
       canceled: false,
       assets: [{ uri: 'file://recovered.jpg', width: 900, height: 1600, mimeType: 'image/jpeg' } as never],
@@ -219,13 +239,65 @@ describe('scan flow', () => {
     await renderHook(() => usePhotoPicker());
     await renderHook(() => usePhotoPicker());
 
-    await waitFor(() => {
-      expect(router.push).toHaveBeenCalledTimes(1);
-    });
-    expect(router.push).toHaveBeenCalledWith('/scan/preview', { dangerouslySingular: true });
-    expect(useScanSessionStore.getState().pendingUri).toBe('file://recovered.jpg');
-    expect(useScanSessionStore.getState().height).toBe(1600);
+    await waitFor(() => expect(ImagePicker.getPendingResultAsync).toHaveBeenCalledTimes(1));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(useScanSessionStore.getState().pendingUri).toBeNull();
     expect(ImagePicker.getPendingResultAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a photo from a picker that completes in its initiating session', async () => {
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
+    jest.mocked(ImagePicker.launchCameraAsync).mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file://leaf.jpg', width: 900, height: 1600 }],
+    });
+    const { result } = await renderHook(() => usePhotoPicker());
+
+    await act(async () => { await result.current.pick('camera'); });
+    expect(useScanSessionStore.getState().pendingUri).toBe('file://leaf.jpg');
+    expect(useScanSessionStore.getState().owner?.userId).toBe('user-1');
+    expect(router.push).toHaveBeenCalledWith('/scan/preview', { dangerouslySingular: true });
+  });
+
+  it('ignores a late camera completion when the signed-in session changed', async () => {
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
+    let finish!: (value: ImagePicker.ImagePickerResult) => void;
+    jest.mocked(ImagePicker.launchCameraAsync).mockImplementation(
+      () => new Promise((resolve) => { finish = resolve; }),
+    );
+    const { result } = await renderHook(() => usePhotoPicker());
+    let pick!: Promise<void>;
+    await act(async () => { pick = result.current.pick('camera'); });
+    await waitFor(() => expect(ImagePicker.launchCameraAsync).toHaveBeenCalled());
+
+    await act(async () => {
+      useAuthStore.getState().setSession(null);
+      useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
+      finish({ canceled: false, assets: [{ uri: 'file://leaf.jpg', width: 900, height: 1600 }] });
+      await pick;
+    });
+    expect(useScanSessionStore.getState().pendingUri).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('removes a draft photo copy if the owner leaves before the queue write', async () => {
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
+    useScanSessionStore.getState().setPending({ uri: 'file://leaf.jpg', width: 900, height: 1600 });
+    (globalThis as { __agriOffline?: boolean }).__agriOffline = true;
+    let finish!: (uri: string) => void;
+    jest.mocked(persistDraftImage).mockImplementation(
+      () => new Promise((resolve) => { finish = resolve; }),
+    );
+    await render(<PreviewScreen />);
+    fireEvent.press(screen.getByRole('button', { name: en.scan.saveDraft }));
+    await waitFor(() => expect(persistDraftImage).toHaveBeenCalledWith('file://leaf.jpg'));
+
+    await act(async () => {
+      useAuthStore.getState().setSession({ user: { id: 'user-2' } } as never);
+      finish('file://copied-draft.jpg');
+    });
+    expect(deleteLocalImage).toHaveBeenCalledWith('file://copied-draft.jpg');
+    expect(enqueueOfflineScan).not.toHaveBeenCalled();
   });
 
   it('shows a translated picker error and hides the raw system message', async () => {
@@ -322,7 +394,8 @@ describe('scan flow', () => {
           });
         }),
     );
-    useAuthStore.setState({ user: { id: 'user-1' } } as never);
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
+    useAuthStore.getState().setProfile({ id: 'user-1', ai_consent_at: '2020-01-01T00:00:00.000Z' } as Profile);
     useScanSessionStore.getState().setPending({ uri: 'file://leaf.jpg', width: 1200, height: 1600 });
 
     await render(<AnalyzingScreen />);
