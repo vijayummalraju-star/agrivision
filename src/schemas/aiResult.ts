@@ -34,5 +34,3 @@ export const analyzePlantResponseSchema = z.object({
   uncertaintyNote: z.string().max(1000).optional(),
   consultExpert: z.boolean().optional(),
 });
-
-export type AnalyzePlantResponseParsed = z.infer<typeof analyzePlantResponseSchema>;
