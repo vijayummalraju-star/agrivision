@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { AgriVisionLogo } from '@/src/components/ui/AgriVisionLogo';
 import { Button } from '@/src/components/ui/Button';
 import { LinkText } from '@/src/components/ui/LinkText';
 import { Screen } from '@/src/components/ui/Screen';
@@ -113,6 +114,7 @@ export default function OnboardingScreen() {
       }
     >
       <View style={styles.header}>
+        <AgriVisionLogo size={40} />
         <View style={styles.brand}>
           <Text variant="title" style={{ color: colors.primary }}>
             {t('app.name')}
