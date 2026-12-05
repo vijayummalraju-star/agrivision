@@ -37,7 +37,7 @@ const PREVIEW_COUNT = 3;
 export default function HomeTab() {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const { profile, saveProfile } = useAuth();
+  const { user, profile, saveProfile } = useAuth();
   const locale = useLocale();
   const setLocale = useSettingsStore((s) => s.setLocale);
   const picker = usePhotoPicker();
@@ -45,7 +45,7 @@ export default function HomeTab() {
   const scanCount = useScanCount();
   const plants = usePlants();
   const library = useDiseaseLibrary();
-  const drafts = useOfflineStore((s) => s.queue.length);
+  const drafts = useOfflineStore((s) => s.queue.filter((draft) => draft.userId === user?.id).length);
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = async () => {

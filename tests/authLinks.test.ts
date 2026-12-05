@@ -314,6 +314,12 @@ describe('createSessionFromLink & useAuthLink (PKCE-only)', () => {
     expect(verifyOtpSpy).not.toHaveBeenCalled();
   });
 
+  it('ignores callbacks aimed at a different route or scheme', async () => {
+    await expect(createSessionFromLink('agrivision://history?code=wrong-route')).resolves.toBe(false);
+    await expect(createSessionFromLink('another-app://login?code=wrong-scheme')).resolves.toBe(false);
+    expect(exchangeSpy).not.toHaveBeenCalled();
+  });
+
   it('refuses implicit access_token/refresh_token and token_hash links without calling Supabase Auth', async () => {
     await expect(
       createSessionFromLink('agrivision://login#access_token=evil&refresh_token=evil'),
@@ -390,7 +396,6 @@ describe('createSessionFromLink & useAuthLink (PKCE-only)', () => {
     expect(warn).toHaveBeenCalledWith(
       'Auth redirect error',
       'unexpected_failure',
-      'Unable to exchange external code',
     );
     expect(exchangeSpy).not.toHaveBeenCalled();
   });
