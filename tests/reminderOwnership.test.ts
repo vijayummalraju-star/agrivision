@@ -22,7 +22,19 @@ const schedule = jest.mocked(Notifications.scheduleNotificationAsync);
 const cancel = jest.mocked(Notifications.cancelScheduledNotificationAsync);
 
 function reminder(identifier: string, ownerId?: string): Notifications.NotificationRequest {
-  return { identifier, content: { data: { reminderOwnerId: ownerId } } } as Notifications.NotificationRequest;
+  return {
+    identifier,
+    trigger: null,
+    content: {
+      title: null,
+      subtitle: null,
+      body: null,
+      categoryIdentifier: null,
+      threadIdentifier: null,
+      sound: null,
+      data: { reminderOwnerId: ownerId },
+    },
+  };
 }
 
 beforeEach(() => {
