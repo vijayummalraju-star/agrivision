@@ -20,7 +20,7 @@ export type AuthRedirect =
 
 /**
  * Where the root navigator should send the user.
- * `reset-password` stays reachable while signed in and while signed out.
+ * Only signed-out users or a verified recovery session stay on reset-password.
  * A signed-out user on a private screen is sent to login, and the caller
  * dismisses the private stack so Back cannot return to it.
  */
@@ -39,12 +39,7 @@ export function resolveAuthRedirect(input: AuthRedirectInput): AuthRedirect {
   ) {
     return { type: 'reset-password' };
   }
-  if (
-    input.signedIn &&
-    !input.passwordRecovery &&
-    input.root === '(auth)' &&
-    input.child !== 'reset-password'
-  ) {
+  if (input.signedIn && !input.passwordRecovery && input.root === '(auth)') {
     return { type: 'tabs' };
   }
   return { type: 'none' };

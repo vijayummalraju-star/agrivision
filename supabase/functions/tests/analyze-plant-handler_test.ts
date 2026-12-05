@@ -33,6 +33,9 @@ class MemoryStore implements ScanStore {
   summaries = new Map<string, ScanSummary>();
   created: { cropType?: string | null; userNotes?: string | null }[] = [];
   plants = new Map<string, string>();
+  consentingAccounts = new Set([USER_A, USER_B]);
+  consentLookupFails = false;
+  downloadCalls: string[] = [];
   failSave = false;
   createConflict = false;
   private seq = 0;
@@ -50,7 +53,13 @@ class MemoryStore implements ScanStore {
     return scan;
   }
 
+  hasAiConsent(userId: string) {
+    if (this.consentLookupFails) return Promise.reject(new Error("profile lookup failed"));
+    return Promise.resolve(this.consentingAccounts.has(userId));
+  }
+
   downloadImage(path: string) {
+    this.downloadCalls.push(path);
     return Promise.resolve(this.images.get(path) ?? null);
   }
   findScan(id: string) {
@@ -226,6 +235,51 @@ Deno.test("invalid input returns 400 INVALID_REQUEST", async () => {
     assertEquals([status, body.code], [400, "INVALID_REQUEST"], JSON.stringify(input));
   }
   assertEquals(aiCalls.length, 0);
+});
+
+Deno.test("analysis requires consent from its authenticated account", async () => {
+  const { handle, store, aiCalls, rateLimitCalls } = setup();
+  store.consentingAccounts.delete(USER_A);
+
+  const withoutConsent = await read(await handle(post({ storagePath: PATH_A })));
+
+  assertEquals([withoutConsent.status, withoutConsent.body.code], [403, "CONSENT_REQUIRED"]);
+  assertEquals(store.downloadCalls, []);
+  assertEquals(store.created, []);
+  assertEquals(aiCalls, []);
+  assertEquals(rateLimitCalls, []);
+
+  const withConsent = await handle(post({ storagePath: PATH_B }, USER_B));
+  assertEquals(withConsent.status, 200);
+  assertEquals(store.downloadCalls, [PATH_B]);
+  assertEquals(aiCalls.length, 1);
+  await withConsent.body?.cancel();
+});
+
+Deno.test("analysis retry requires current consent even for a previously stored photo", async () => {
+  const { handle, store, aiCalls } = setup();
+  const scan = store.addScan({ userId: USER_A, storagePath: PATH_A, status: "failed" });
+  store.consentingAccounts.delete(USER_A);
+
+  const { status, body } = await read(await handle(post({ storagePath: PATH_A, scanId: scan.id })));
+
+  assertEquals([status, body.code], [403, "CONSENT_REQUIRED"]);
+  assertEquals(store.scans.get(scan.id)?.status, "failed");
+  assertEquals(store.downloadCalls, []);
+  assertEquals(aiCalls, []);
+});
+
+Deno.test("profile lookup failure does not process or forward a photo", async () => {
+  const { handle, store, aiCalls, rateLimitCalls } = setup();
+  store.consentLookupFails = true;
+
+  const { status, body } = await read(await handle(post({ storagePath: PATH_A })));
+
+  assertEquals([status, body.code], [500, "INTERNAL_ERROR"]);
+  assertEquals(store.downloadCalls, []);
+  assertEquals(store.created, []);
+  assertEquals(aiCalls, []);
+  assertEquals(rateLimitCalls, []);
 });
 
 // ---------------------------------------------------------------------------

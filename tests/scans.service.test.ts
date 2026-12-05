@@ -1,6 +1,10 @@
+import { fetchProfile } from '@/src/services/auth';
+import { useAuthStore } from '@/src/store/authStore';
 import { analyzePlantFromImage } from '@/src/services/scans';
 import { removePlantImage, uploadPlantImage } from '@/src/services/storage';
 import { supabase } from '@/src/services/supabase';
+
+jest.mock('@/src/services/auth', () => ({ fetchProfile: jest.fn() }));
 
 jest.mock('@/src/services/supabase', () => ({
   supabase: { functions: { invoke: jest.fn() } },
@@ -32,9 +36,29 @@ function scan(storagePath?: string, onUploaded?: (path: string | null) => void) 
 
 describe('analyzePlantFromImage upload cleanup', () => {
   beforeEach(() => {
+    useAuthStore.getState().reset();
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
+    const profile = { id: 'user-1', ai_consent_at: '2026-12-05T00:00:00Z' } as never;
+    useAuthStore.getState().setProfile(profile);
+    jest.mocked(fetchProfile).mockReset().mockResolvedValue(profile);
     jest.mocked(uploadPlantImage).mockReset().mockResolvedValue(PATH);
     jest.mocked(removePlantImage).mockReset();
     invoke.mockReset();
+  });
+
+  it('does not upload photos without current account consent', async () => {
+    useAuthStore.getState().setProfile(null);
+    await expect(scan()).rejects.toMatchObject({ code: 'CONSENT_REQUIRED' });
+    expect(uploadPlantImage).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('honors a cleared server consent even if the client has a prior grant', async () => {
+    jest.mocked(fetchProfile).mockResolvedValue({ id: 'user-1', ai_consent_at: null } as never);
+    await expect(scan()).rejects.toMatchObject({ code: 'CONSENT_REQUIRED' });
+    expect(useAuthStore.getState().profile?.ai_consent_at).toBeNull();
+    expect(uploadPlantImage).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   it('deletes the upload when the server rate-limits before creating a scan', async () => {

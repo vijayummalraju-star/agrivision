@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import i18n from '@/src/i18n';
 import en from '@/src/i18n/locales/en.json';
 import ScanResultScreen from '@/app/scan/result/[id]';
+import { useAuthStore } from '@/src/store/authStore';
 import { useScanSessionStore } from '@/src/store/scanSessionStore';
 
 const FAILED_SCAN = {
@@ -43,6 +44,7 @@ jest.mock('@/src/hooks/useScans', () => ({
 describe('scan result retry', () => {
   it('does not show the last local photo after retrying a History scan', async () => {
     await i18n.changeLanguage('en');
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
     useScanSessionStore.getState().setPending({ uri: 'file:///plant-a.jpg' });
 
     await render(<ScanResultScreen />);
