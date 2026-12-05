@@ -54,13 +54,13 @@ describe('auth redirects', () => {
     ).toEqual({ type: 'reset-password' });
   });
 
-  it('sends a signed-in user away from the other auth screens', () => {
+  it('sends ordinary signed-in sessions away from auth screens including reset', () => {
     expect(resolveAuthRedirect({ ...ready, signedIn: true, root: '(auth)', child: 'login' })).toEqual({
       type: 'tabs',
     });
     expect(
       resolveAuthRedirect({ ...ready, signedIn: true, root: '(auth)', child: 'reset-password' }),
-    ).toEqual({ type: 'none' });
+    ).toEqual({ type: 'tabs' });
     expect(resolveAuthRedirect({ ...ready, signedIn: true, root: 'legal' })).toEqual({ type: 'none' });
   });
 

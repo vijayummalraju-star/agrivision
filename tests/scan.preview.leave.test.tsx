@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import PreviewScreen from '@/app/scan/preview';
 import en from '@/src/i18n/locales/en.json';
 import i18n from '@/src/i18n';
+import { useAuthStore } from '@/src/store/authStore';
 import { useScanSessionStore } from '@/src/store/scanSessionStore';
 
 jest.mock('@/src/hooks/useResponsiveWidth', () => ({
@@ -72,6 +73,7 @@ jest.mock('@/src/hooks/usePlants', () => ({
 describe('preview leave during consent', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en');
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
     useScanSessionStore.getState().clear();
     jest.clearAllMocks();
   });

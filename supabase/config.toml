@@ -53,6 +53,8 @@ enable_anonymous_sign_ins = false
 minimum_password_length = 8
 
 [auth.email]
+# Recovery still uses verified email proof; ordinary changes need the current password.
+require_current_password = true
 enabled = true
 double_confirm_changes = true
 enable_confirmations = true

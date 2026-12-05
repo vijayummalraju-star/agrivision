@@ -1,3 +1,4 @@
+import { requireFreshScanConsent, requireScanConsent } from '@/src/services/scanConsent';
 import { supabase } from '@/src/services/supabase';
 import { APP_CONFIG } from '@/src/constants/config';
 import { EDUCATIONAL_DISCLAIMER } from '@/src/constants/disclaimer';
@@ -32,6 +33,7 @@ const NO_SCAN_CREATED = new Set([
   'IMAGE_NOT_FOUND',
   'FORBIDDEN_PATH',
   'UNAUTHORIZED',
+  'CONSENT_REQUIRED',
 ]);
 
 /** Sample result for demo mode. It is never saved and always labelled as a demo. */
@@ -209,11 +211,14 @@ export async function analyzePlantFromImage(
     signal?: AbortSignal;
     /** Gets the new upload's path to pass back on retry, and null once it is removed. */
     onUploaded?: (storagePath: string | null) => void | Promise<void>;
+    /** Prevent an operation from crossing a UI or auth session change. */
+    isCurrent?: () => boolean;
   } = {},
 ): Promise<AnalyzePlantInvokeResult> {
-  const { onStage, signal, onUploaded } = options;
+  const { onStage, signal, onUploaded, isCurrent } = options;
   const checkCancelled = () => {
-    if (signal?.aborted) throw new ScanCancelledError();
+    if (signal?.aborted || (isCurrent && !isCurrent())) throw new ScanCancelledError();
+    requireScanConsent(params.userId);
   };
 
   onStage?.('preparing');
@@ -221,6 +226,9 @@ export async function analyzePlantFromImage(
     return demoAnalysis();
   }
 
+  checkCancelled();
+  await requireFreshScanConsent(params.userId);
+  checkCancelled();
   const reused = Boolean(params.storagePath);
   let storagePath = params.storagePath;
   if (!storagePath) {
@@ -233,14 +241,15 @@ export async function analyzePlantFromImage(
     checkCancelled();
 
     onStage?.('uploading');
-    storagePath = await uploadPlantImage(params.userId, prepared);
-    await onUploaded?.(storagePath);
+    storagePath = await uploadPlantImage(params.userId, prepared, checkCancelled);
   }
 
   // Once the request is sent the server may have created the scan, even if the
   // user cancels; from then on the image belongs to that scan.
   let requestSent = false;
   try {
+    checkCancelled();
+    if (!reused) await onUploaded?.(storagePath);
     checkCancelled();
     onStage?.('analyzing');
     requestSent = true;
@@ -260,7 +269,9 @@ export async function analyzePlantFromImage(
     const noScan =
       !reused &&
       ((error instanceof EdgeFunctionError && error.code !== null && NO_SCAN_CREATED.has(error.code)) ||
-        (error instanceof ScanCancelledError && !requestSent));
+        (!requestSent &&
+          (error instanceof ScanCancelledError ||
+            (error instanceof EdgeFunctionError && error.code === 'CONSENT_REQUIRED'))));
     if (noScan) {
       await removePlantImage(storagePath);
       await onUploaded?.(null);
@@ -271,6 +282,7 @@ export async function analyzePlantFromImage(
 
 /** Runs the analysis again for a scan that failed (same image, same scan row). */
 export async function retryScan(scan: Scan, locale?: LocaleCode): Promise<AnalyzePlantInvokeResult> {
+  await requireFreshScanConsent(scan.user_id);
   return invokeAnalyze({
     scanId: scan.id,
     storagePath: scan.storage_path,

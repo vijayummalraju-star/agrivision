@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { APP_CONFIG } from '@/src/constants/config';
+import { clearOrphanDraftPhotos } from '@/src/services/image';
 
 /** A scan the user asked for while offline. It is sent when a connection returns. */
 export type OfflineQueueItem = {
@@ -51,11 +52,20 @@ function updateQueue<T>(operation: () => Promise<T>): Promise<T> {
   return result;
 }
 
+export function clearLegacyDraftPhotos(): Promise<void> {
+  return updateQueue(async () => {
+    const queue = await readQueue();
+    clearOrphanDraftPhotos(new Set(queue.map((item) => item.localUri)));
+  });
+}
+
 export function enqueueOfflineScan(
   item: Omit<OfflineQueueItem, 'id' | 'createdAt' | 'type'>,
+  canPersist?: () => boolean,
 ): Promise<OfflineQueueItem> {
   return updateQueue(async () => {
     const queue = await readQueue();
+    if (canPersist && !canPersist()) throw new Error('errors.sessionExpired');
     const mine = queue.filter((q) => q.userId === item.userId);
     if (mine.length >= MAX_OFFLINE_ITEMS) {
       throw new Error('OFFLINE_QUEUE_FULL');

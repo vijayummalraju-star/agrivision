@@ -16,9 +16,11 @@ import { useLocale } from '@/src/hooks/useLocale';
 import { scanKeys } from '@/src/hooks/useScans';
 import { useTheme } from '@/src/hooks/useTheme';
 import { queryClient } from '@/src/services/queryClient';
+import { hasScanConsent } from '@/src/services/scanConsent';
+import { EdgeFunctionError } from '@/src/services/functionErrors';
 import { analyzePlantFromImage, type ScanStage } from '@/src/services/scans';
 import { useAuthStore } from '@/src/store/authStore';
-import { useScanSessionStore } from '@/src/store/scanSessionStore';
+import { isCurrentScanPhoto, useScanSessionStore } from '@/src/store/scanSessionStore';
 import { iconSize, spacing } from '@/src/theme';
 import { errorMessageKey, ScanCancelledError } from '@/src/utils/errors';
 
@@ -48,13 +50,22 @@ export default function AnalyzingScreen() {
     running.current = true;
     const userId = useAuthStore.getState().user?.id;
     const session = useScanSessionStore.getState();
-    if (!userId || !session.pendingUri) {
+    if (!userId || !session.pendingUri || !isCurrentScanPhoto(session.owner)) {
       running.current = false;
       openScanTab();
       return;
     }
 
+    if (!APP_CONFIG.demoMode && !hasScanConsent(userId)) {
+      running.current = false;
+      router.replace('/scan/preview');
+      return;
+    }
+    const isCurrent = () => mounted.current && isCurrentScanPhoto(session.owner);
     const abort = new AbortController();
+    const unsubscribe = useAuthStore.subscribe(() => {
+      if (!isCurrent() || (!APP_CONFIG.demoMode && !hasScanConsent(userId))) abort.abort();
+    });
     controller.current = abort;
     cancelRequested.current = false;
     setErrorKey(null);
@@ -79,11 +90,14 @@ export default function AnalyzingScreen() {
         {
           onStage: setStage,
           signal: abort.signal,
-          onUploaded: useScanSessionStore.getState().setUploadedPath,
+          isCurrent,
+          onUploaded: (path) => {
+            if (isCurrent()) useScanSessionStore.getState().setUploadedPath(path);
+          },
         },
       );
       void queryClient.invalidateQueries({ queryKey: scanKeys.all });
-      if (!mounted.current) return;
+      if (!isCurrent()) return;
       useScanSessionStore.getState().setLastResult(result);
       // Leave only the tabs underneath, so "back" does not return to the photo.
       router.dismissAll();
@@ -91,13 +105,22 @@ export default function AnalyzingScreen() {
     } catch (error) {
       // A failed scan may already be saved on the server; refresh History.
       void queryClient.invalidateQueries({ queryKey: scanKeys.all });
-      if (!mounted.current) return;
+      if (!isCurrent()) return;
+      if (error instanceof EdgeFunctionError && error.code === 'CONSENT_REQUIRED') {
+        const { profile } = useAuthStore.getState();
+        if (profile?.id === userId) {
+          useAuthStore.getState().setProfile({ ...profile, ai_consent_at: null });
+        }
+        router.replace('/scan/preview');
+        return;
+      }
       if (error instanceof ScanCancelledError || abort.signal.aborted) {
         router.back();
         return;
       }
       setErrorKey(errorMessageKey(error, 'errors.scanFailed'));
     } finally {
+      unsubscribe();
       running.current = false;
     }
   }, [locale]);
