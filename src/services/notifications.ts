@@ -12,6 +12,7 @@ import {
   type NotificationTriggerInput,
 } from 'expo-notifications';
 import { Platform } from 'react-native';
+import { useAuthStore } from '@/src/store/authStore';
 import type { ReminderRecurrence } from '@/src/types/database';
 
 const CHANNEL_ID = 'agrivision-reminders';
@@ -67,11 +68,12 @@ export function buildTrigger(when: Date, recurrence: ReminderRecurrence): Notifi
  * allowed notifications. Reminders are local: they do not monitor the plant.
  */
 export async function scheduleLocalReminder(params: {
+  ownerId: string;
   title: string;
   body: string;
   when: Date;
   recurrence: ReminderRecurrence;
-}): Promise<string | null> {
+}, ensureCurrentAccount: () => void): Promise<string | null> {
   const allowed = await ensureNotificationPermissions();
   if (!allowed) return null;
 
@@ -82,8 +84,9 @@ export async function scheduleLocalReminder(params: {
     });
   }
 
+  ensureCurrentAccount();
   return scheduleNotificationAsync({
-    content: { title: params.title, body: params.body },
+    content: { title: params.title, body: params.body, data: { reminderOwnerId: params.ownerId } },
     trigger: buildTrigger(params.when, params.recurrence),
   });
 }
@@ -100,12 +103,33 @@ export async function cancelReminder(notificationId: string): Promise<void> {
  * Ids of the notifications still scheduled on this device. A saved reminder
  * whose id is missing here will not ring (other phone, reinstall, sign-out).
  */
-export async function getScheduledReminderIds(): Promise<string[]> {
+export async function getScheduledReminderIds(ownerId: string): Promise<string[]> {
   try {
     const scheduled = await getAllScheduledNotificationsAsync();
-    return scheduled.map((request) => request.identifier);
+    if (useAuthStore.getState().user?.id !== ownerId) return [];
+    return scheduled
+      .filter((request) => request.content.data?.reminderOwnerId === ownerId)
+      .map((request) => request.identifier);
   } catch {
     return [];
+  }
+}
+
+/** Removes reminders for the departing account and legacy reminders with no owner tag. */
+export async function cleanUpReminderOwnership(departingUserId?: string): Promise<void> {
+  try {
+    const scheduled = await getAllScheduledNotificationsAsync();
+    const activeUserId = useAuthStore.getState().user?.id;
+    await Promise.all(
+      scheduled
+        .filter((request) => {
+          const ownerId = request.content.data?.reminderOwnerId;
+          return !ownerId || ownerId === departingUserId || ownerId !== activeUserId;
+        })
+        .map((request) => cancelReminder(request.identifier)),
+    );
+  } catch {
+    // Native scheduling may be temporarily unavailable. Startup retries reconciliation.
   }
 }
 

@@ -14,7 +14,7 @@ import {
 } from '@/src/services/auth';
 import { clearLegacyScanCache, clearUserCache } from '@/src/services/cache';
 import { deleteLocalImage } from '@/src/services/image';
-import { cancelAllReminders } from '@/src/services/notifications';
+import { cleanUpReminderOwnership } from '@/src/services/notifications';
 import { useNetwork } from '@/src/hooks/useNetwork';
 import { clearLegacyDraftPhotos, clearOfflineQueue } from '@/src/services/offline';
 import { queryClient } from '@/src/services/queryClient';
@@ -24,8 +24,8 @@ import { invalidateScanOwner, useScanSessionStore } from '@/src/store/scanSessio
 
 /**
  * Removes everything on this device that belongs to the signed-in account:
- * cached server data, unsent offline photos, cached summaries, scheduled
- * reminders and the scan in progress.
+ * cached server data, unsent offline photos, cached summaries and the scan
+ * in progress. Notification ownership is reconciled at the session transition.
  */
 export async function clearLocalUserData(userId?: string | null): Promise<void> {
   queryClient.clear();
@@ -38,7 +38,6 @@ export async function clearLocalUserData(userId?: string | null): Promise<void> 
     // Storage unavailable; nothing more can be done here.
   }
   await clearUserCache(userId);
-  await cancelAllReminders();
 }
 
 /** Loads the server-authoritative profile outside the auth callback. */
@@ -92,6 +91,9 @@ export function useAuthBootstrap(): void {
           (event === 'SIGNED_IN' && session?.access_token !== useAuthStore.getState().session?.access_token))
       ) invalidateScanOwner();
       store.setSession(session, event);
+      if (previousUserId && previousUserId !== nextUserId) {
+        void cleanUpReminderOwnership(previousUserId);
+      }
 
       if (!nextUserId) {
         store.setProfile(null);
@@ -118,7 +120,10 @@ export function useAuthBootstrap(): void {
         // No readable session (offline with an expired token, or damaged
         // storage): continue signed out rather than hanging on the splash.
       } finally {
-        if (active) store.setInitialized(true);
+        if (active) {
+          store.setInitialized(true);
+          void cleanUpReminderOwnership();
+        }
       }
     };
     void bootstrap();

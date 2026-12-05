@@ -95,7 +95,7 @@ describe('errorMessageKey', () => {
     expect(errorMessageKey(auth('validation_failed'), 'errors.signInFailed')).toBe('errors.signInFailed');
   });
 
-  it('logs an unmapped auth error once in development, with emails masked', () => {
+  it('logs an unmapped auth error once in development, without the server message', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const err = new AuthApiError('Email address "farmer@example.com" is invalid', 400, 'email_address_invalid');
     expect(errorMessageKey(err, 'errors.signInFailed')).toBe('errors.signInFailed');
@@ -104,7 +104,6 @@ describe('errorMessageKey', () => {
     expect(warn).toHaveBeenCalledWith(
       'Unmapped auth error',
       'email_address_invalid',
-      'Email address "<email>" is invalid',
     );
     errorMessageKey(new Error('duplicate key value'));
     expect(warn).toHaveBeenCalledTimes(1);
