@@ -45,6 +45,10 @@ supabase/.branches/
 # typescript
 *.tsbuildinfo
 
+# test coverage and scanner output
+coverage/
+.scannerwork/
+
 # generated native folders
 /ios
 /android

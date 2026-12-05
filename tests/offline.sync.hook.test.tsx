@@ -65,4 +65,29 @@ describe('offline sync retry', () => {
       expect(analyzePlantFromImage).toHaveBeenCalledTimes(2);
     });
   });
+
+  it('sends the first upload path again after a dropped connection', async () => {
+    await enqueueOfflineScan({ userId: USER_ID, localUri: 'file:///leaf.jpg' });
+    jest.mocked(analyzePlantFromImage).mockImplementationOnce(async (_params, options) => {
+      await options?.onUploaded?.('user-offline/1_scan.jpg');
+      throw new Error('Network request failed');
+    });
+
+    await renderHook(() => useOfflineSync(true));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    await waitFor(() => {
+      expect(analyzePlantFromImage).toHaveBeenCalledTimes(1);
+    });
+    expect(jest.mocked(analyzePlantFromImage).mock.calls[0][0].storagePath).toBeUndefined();
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(APP_CONFIG.offlineRetryMs);
+    });
+    await waitFor(() => {
+      expect(analyzePlantFromImage).toHaveBeenCalledTimes(2);
+    });
+    expect(jest.mocked(analyzePlantFromImage).mock.calls[1][0].storagePath).toBe('user-offline/1_scan.jpg');
+  });
 });

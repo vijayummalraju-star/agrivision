@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="86" viewBox="0 0 880 86" aria-hidden="true">
+  <defs>
+    <linearGradient id="surface">
+      <stop stop-color="#0b201b"/>
+      <stop offset=".5" stop-color="#202f42"/>
+      <stop offset="1" stop-color="#0b201b"/>
+    </linearGradient>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1" fill="#a9cafa" opacity=".18"/>
+    </pattern>
+    <clipPath id="edge"><rect width="880" height="86" rx="14"/></clipPath>
+  </defs>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .icon { animation: move 4.8s ease-in-out 1; }
+      .signal { animation: pulse 4.8s ease-in-out 1; }
+    }
+    @keyframes move { 0%,100%{transform:rotate(0)} 35%{transform:rotate(-7deg)} 65%{transform:rotate(5deg)} }
+    @keyframes pulse { 0%,100% { opacity: .32; } 45%,65% { opacity: 1; } }
+  </style>
+  <g clip-path="url(#edge)">
+    <rect width="880" height="86" fill="url(#surface)"/>
+    <rect width="880" height="86" fill="url(#dots)"/>
+    <path d="M0 43h305m270 0h305" stroke="#a9cafa" stroke-opacity=".22"/>
+    <g transform="translate(440 43)" fill="none" stroke="#a9cafa">
+      <rect x="-118" y="-35" width="236" height="70" rx="35" fill="#202f42" stroke-opacity=".55"/>
+      <path class="signal" d="M-92 7H-48m96 0h44" opacity=".32" stroke-dasharray="2 6" stroke-width="3" stroke-linecap="round"/>
+      <path class="icon" d="M0-16c-11-8-22-9-35-6v43c13-3 24-2 35 6 11-8 22-9 35-6v-43c-13-3-24-2-35 6Zm0 0v43" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

@@ -375,4 +375,39 @@ describe('createSessionFromLink & useAuthLink (PKCE-only)', () => {
       expect(result.current).toEqual({ status: 'error', errorKey: 'errors.linkWrongDevice' });
     });
   });
+
+  it('shows a sign-in error, not the email-link one, when Google sign-in redirects back with an error', async () => {
+    mockUseLinkingURL.mockReturnValue(
+      'agrivision://login?error=server_error&error_code=unexpected_failure&error_description=Unable+to+exchange+external+code',
+    );
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const { result } = await renderHook(() => useAuthLink());
+
+    await waitFor(() => {
+      expect(result.current).toEqual({ status: 'error', errorKey: 'errors.server' });
+    });
+    expect(warn).toHaveBeenCalledWith(
+      'Auth redirect error',
+      'unexpected_failure',
+      'Unable to exchange external code',
+    );
+    expect(exchangeSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows no error when a code that was already used fails but this device is signed in', async () => {
+    useAuthStore.getState().setSession({ user: { id: 'u1' } } as never);
+    exchangeSpy.mockResolvedValue({
+      data: { user: null, session: null },
+      error: Object.assign(new Error('invalid flow state, no valid flow state found'), {
+        code: 'flow_state_not_found',
+      }),
+    });
+    mockUseLinkingURL.mockReturnValue('agrivision://login?code=already-used');
+
+    const { result } = await renderHook(() => useAuthLink());
+
+    await waitFor(() => expect(exchangeSpy).toHaveBeenCalled());
+    await waitFor(() => expect(result.current).toEqual({ status: 'signedIn' }));
+  });
 });

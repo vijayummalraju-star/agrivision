@@ -82,8 +82,13 @@ class MemoryStore implements ScanStore {
     const s = this.scans.get(id)!;
     this.scans.set(id, { ...s, status, updatedAt: new Date(this.clock()).toISOString() });
   }
+  /** What the delete-scan RPC does. */
+  deleteScan(id: string) {
+    this.set(id, "deleted");
+    this.results.delete(id);
+  }
   markProcessing(id: string) {
-    this.set(id, "processing");
+    if (this.scans.get(id)?.status !== "deleted") this.set(id, "processing");
     return Promise.resolve();
   }
   removeScan(id: string) {
@@ -93,14 +98,16 @@ class MemoryStore implements ScanStore {
     return Promise.resolve();
   }
   markFailed(id: string, code: string) {
+    if (this.scans.get(id)?.status === "deleted") return Promise.resolve();
     this.set(id, "failed");
     this.failures.set(id, code);
     return Promise.resolve();
   }
   markCompleted(id: string, summary?: ScanSummary) {
+    if (this.scans.get(id)?.status !== "processing") return Promise.resolve(false);
     this.set(id, "completed");
     if (summary) this.summaries.set(id, summary);
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
   getResult(scanId: string) {
     return Promise.resolve(this.results.get(scanId) ?? null);
@@ -212,7 +219,6 @@ Deno.test("invalid input returns 400 INVALID_REQUEST", async () => {
     {},
     { storagePath: 42 },
     { storagePath: PATH_A, scanId: "not-a-uuid" },
-    { storagePath: PATH_A, mimeType: "application/pdf" },
     { storagePath: PATH_A, userNotes: "x".repeat(5000) },
   ];
   for (const input of bad) {
@@ -509,6 +515,37 @@ Deno.test("result save failure returns 500 and marks the scan failed", async () 
   assertEquals(store.failures.get(scan.id), "RESULT_SAVE_FAILED");
 });
 
+Deno.test("a scan deleted during the AI call stays deleted and gets no result", async () => {
+  const { handle, store } = setup({
+    analyze: () => {
+      const [scan] = [...store.scans.values()];
+      store.deleteScan(scan.id);
+      return Promise.resolve({ result: ANALYSIS, provider: "openai", model: "m" });
+    },
+  });
+  const { status, body } = await read(await handle(post({ storagePath: PATH_A })));
+  assertEquals([status, body.code], [404, "SCAN_NOT_FOUND"]);
+  const [scan] = [...store.scans.values()];
+  assertEquals(scan.status, "deleted");
+  assertEquals(store.results.size, 0);
+  assertEquals(store.summaries.size, 0);
+});
+
+Deno.test("a scan deleted during a failing AI call is not marked failed", async () => {
+  const { handle, store } = setup({
+    analyze: () => {
+      const [scan] = [...store.scans.values()];
+      store.deleteScan(scan.id);
+      return Promise.reject(new AiProviderError("AI_TIMEOUT", "t"));
+    },
+  });
+  const res = await handle(post({ storagePath: PATH_A }));
+  await res.body?.cancel();
+  const [scan] = [...store.scans.values()];
+  assertEquals(scan.status, "deleted");
+  assertEquals(store.failures.size, 0);
+});
+
 Deno.test("unexpected errors do not leak internals", async () => {
   const { handle } = setup({
     analyze: () => Promise.reject(new Error("secret internal detail")),
@@ -532,10 +569,10 @@ Deno.test("a file that is not an image returns 400 INVALID_IMAGE without creatin
   assertEquals(rateLimitCalls.length, 0);
 });
 
-Deno.test("the image type comes from the file bytes, not from the request", async () => {
+Deno.test("the image type comes from the file bytes, not from storage metadata", async () => {
   const { handle, store, aiCalls } = setup();
   store.images.set(PATH_A, { bytes: PNG_BYTES, type: "image/jpeg" });
-  const res = await handle(post({ storagePath: PATH_A, mimeType: "image/jpeg" }));
+  const res = await handle(post({ storagePath: PATH_A }));
   assertEquals(res.status, 200);
   await res.body?.cancel();
   assertEquals(aiCalls[0].mimeType, "image/png");

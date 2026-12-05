@@ -1,35 +1,62 @@
-# AgriVision AI — Smart Plant Health Assistant
+<h1 align="center">🌱 AgriVision AI</h1>
 
-**Scan. Detect. Protect.**
+<p align="center"><strong>Smart Plant Health Assistant</strong><br>
+Scan. Detect. Protect.</p>
 
-Educational plant health guidance for farmers and gardeners.  
-This app is **not** a lab diagnosis and does **not** replace local agricultural experts.
+<p align="center">
+  <img src="docs/assets/plant-scan.svg" alt="A glowing scan line sweeps across a green seedling" width="880">
+</p>
 
-## What you get
+<p align="center">
+  <a href="https://github.com/vijayummalraju-star/agrivision/releases/download/v1.0.0/AgriVision-AI-v1.0.0.apk"><strong>⬇ Download Android APK</strong></a>
+  · <a href="#what-you-can-do">Features</a>
+  · <a href="#run-from-source">Developer setup</a>
+  · <a href="#safety--privacy">Privacy</a>
+  · <a href="#docs">Project docs</a>
+</p>
 
-- Expo (React Native) Android-first mobile app with TypeScript
-- Supabase Auth, database, private photo storage, Edge Functions
-- AI plant scan via OpenAI or Gemini (keys stay on the server)
-- My Plants, scan history with search, disease library, plant assistant chat, local reminders
-- English, Telugu, and Hindi (the disease library text itself is English only for now)
-- Scan results can be read aloud using any matching English, Telugu, or Hindi voice installed on the device.
-- Works offline for reading saved information; photos taken offline are sent later
-- Demo mode for UI preview without AI keys (always labelled as demo)
+<p align="center">
+  <img alt="Platform: Android" src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white">
+  <img alt="Built with Expo" src="https://img.shields.io/badge/Mobile-Expo-111827?style=flat-square&logo=expo">
+  <img alt="Backend: Supabase" src="https://img.shields.io/badge/Backend-Supabase-16865B?style=flat-square&logo=supabase&logoColor=white">
+</p>
 
-### Current status
+---
 
-- The November 18 automated test results are in [development progress](docs/development-progress.md).
-- Profile photos, email changes, Google sign-in, and home-screen language switching are implemented.
-  Google sign-in requires the Google provider and app redirect URLs to be configured in Supabase.
-- Check the live project's migrations, Edge Functions, and redirect URLs against the
-  [deployment checklist](docs/deployment-checklist.md) before testing against it.
-- Physical Android verification is pending for signed-in scans, auth links, Google sign-in,
-  reminders, and account deletion.
-- `eas.json` defines an Android preview APK profile. See the
-  [EAS Build setup](docs/deployment-checklist.md#6-eas-build-optional--needs-expo-account).
-- The privacy policy and terms inside the app are drafts and need the owner's review.
+Take a photo of a plant to explore visible signs of common diseases and get educational care guidance. AgriVision AI is designed for farmers and gardeners.
 
-## Quick start (Windows + Cursor beginner)
+> Scan results are educational. Consult a local agricultural expert for diagnosis and treatment decisions.
+
+## What you can do
+
+<p align="center"><img src="docs/assets/readme-features.svg" alt="" width="880" height="86"></p>
+
+| Feature | How it helps |
+| --- | --- |
+| 📷 **Scan a plant** | Photograph visible symptoms and see possible issues and care suggestions. |
+| 🌿 **Track your plants** | Keep a plant collection and find earlier results in your searchable scan history. |
+| 📚 **Learn about diseases** | Browse the disease library or ask the plant assistant a question. |
+| 🔔 **Set reminders** | Schedule plant care reminders on your phone. |
+| 📶 **Keep working offline** | Read saved information and queue photos for upload when you reconnect. |
+| 🌐 **Choose your language** | Use the app in English, Telugu, or Hindi. Disease library entries are currently in English. |
+
+## Listen to scan results
+
+On a completed scan, tap **Listen to scan result**. The app reads the assessment, visible symptoms, possible issues, educational notes, and care suggestions in the result’s language. The built-in demo result is in English. If a voice is missing, install one in your device’s text-to-speech settings. Android users who prefer an open-source engine can install [eSpeak NG](https://f-droid.org/packages/com.reecedunn.espeak/) and select it as their preferred text-to-speech engine.
+
+## Android download
+
+<p align="center"><img src="docs/assets/readme-android.svg" alt="" width="880" height="86"></p>
+
+**[Download AgriVision AI v1.0.0 for Android](https://github.com/vijayummalraju-star/agrivision/releases/download/v1.0.0/AgriVision-AI-v1.0.0.apk)** · [Release notes and SHA-256](https://github.com/vijayummalraju-star/agrivision/releases/tag/v1.0.0)
+
+Open the downloaded APK on your Android phone to install AgriVision AI.
+
+## Run from source
+
+<p align="center"><img src="docs/assets/readme-developer.svg" alt="" width="880" height="86"></p>
+
+The app uses Expo, React Native, and TypeScript. Supabase provides authentication, private photo storage, the database, and Edge Functions for OpenAI or Gemini.
 
 ### 1. Install tools
 
@@ -40,7 +67,7 @@ This app is **not** a lab diagnosis and does **not** replace local agricultural 
 
 ### 2. Install project packages
 
-Open a terminal in this folder (`C:\Users\yashwitha\agri`) and run:
+Open a terminal in the repository folder and run:
 
 ```bash
 npm install
@@ -112,10 +139,6 @@ npx supabase secrets set AI_PROVIDER=gemini GEMINI_API_KEY=your-key
 
 Full step-by-step: **`docs/deployment-checklist.md`**. AI keys go only in Supabase Edge Function secrets — never in `.env`.
 
-## Listen to scan results
-
-On a completed scan, tap **Listen to scan result**. The app reads the assessment, visible symptoms, possible issues, educational notes, and care suggestions in the result’s language. The built-in demo result is in English. If a voice is missing, install one in your device’s text-to-speech settings. Android users who prefer an open-source engine can install [eSpeak NG](https://f-droid.org/packages/com.reecedunn.espeak/) and select it as their preferred text-to-speech engine.
-
 ## Useful commands
 
 | Command | Purpose |
@@ -131,6 +154,37 @@ On a completed scan, tap **Listen to scan result**. The app reads the assessment
 | `npm run typecheck:edge` | Type-check Edge Functions with Deno |
 | `npm run test:integration` | Live tests against local Supabase (needs Docker + `npx supabase start`) |
 | `npm run format` | Prettier format |
+| `npm run security` | Semgrep, Opengrep, Trivy and npm audit (install the scanners first, see below) |
+| `npm run security:sonar` | Coverage + SonarQube analysis (needs `sonar-scanner`, `SONAR_HOST_URL`, `SONAR_TOKEN`) |
+
+## Security and code review scanning
+
+`.github/workflows/code-review.yml` runs on every pull request and push to `master`:
+
+| Job | What it checks | Fails the build on |
+|-----|----------------|--------------------|
+| Typecheck, lint and tests | `tsc`, ESLint, Jest (with coverage), DB/RLS tests, Deno Edge tests | Any error or failing test |
+| Semgrep | Security and bug patterns (`p/default`, `p/typescript`, `p/react`, `p/secrets`) | Any finding |
+| Opengrep | Cross-file taint tracking (untrusted input reaching dangerous calls) | Any finding |
+| Trivy | Vulnerable dependencies, committed secrets, misconfiguration (`trivy.yaml`) | High or critical |
+| npm audit | Known npm advisories | High or critical |
+| SonarQube | Bugs, vulnerabilities, code smells, coverage, duplication (`sonar-project.properties`) | Quality gate failure |
+
+SonarQube runs only when the repository secrets `SONAR_TOKEN` and `SONAR_HOST_URL` are set (a self-hosted SonarQube Community Build or SonarQube Cloud). Scanner reports are saved as SARIF workflow artifacts. GitHub CodeQL is not included: on a private repository it needs a paid GitHub Code Security licence.
+
+To run them locally, install the scanners, then `npm run security` (or one of `security:semgrep`, `security:opengrep`, `security:trivy`):
+
+- Semgrep: `pipx install semgrep`
+- Opengrep: `curl -fsSL https://raw.githubusercontent.com/opengrep/opengrep/main/install.sh | bash`
+- Trivy: see [trivy.dev](https://trivy.dev/latest/getting-started/installation/)
+
+## AI code review with Ponytail
+
+[Ponytail](https://github.com/DietrichGebert/ponytail) (MIT, `.cursor/PONYTAIL-LICENSE`) is installed for Cursor agents:
+
+- `.cursor/rules/ponytail.mdc` is always on: agents write the smallest complete change and never cut validation, error handling, security or accessibility.
+- `/ponytail-review` reviews the current diff, a branch or a PR: bugs, security, load, missing tests, speed, and code to cut.
+- `/ponytail-audit` runs the same checks on the whole repo, ranked.
 
 ## Project folders
 
@@ -144,6 +198,8 @@ On a completed scan, tap **Listen to scan result**. The app reads the assessment
 | `docs/` | Architecture, progress, deployment |
 
 ## Safety & privacy
+
+<p align="center"><img src="docs/assets/readme-privacy.svg" alt="" width="880" height="86"></p>
 
 - Plant photos are private per user (RLS + private storage)
 - Scan results include an educational disclaimer
@@ -163,7 +219,13 @@ On a completed scan, tap **Listen to scan result**. The app reads the assessment
 | `src/i18n/locales/` | `en.json`, `te.json`, `hi.json` — add a key to all three or the tests fail |
 | `src/utils/errors.ts` | Turns server error codes into translated messages |
 
+## Project status
+
+See the [development progress](docs/development-progress.md) and [deployment checklist](docs/deployment-checklist.md) for the verification status, Google sign-in setup, and EAS preview build instructions. Signed-in scans, authentication links, Google sign-in, reminders, and account deletion still require physical Android verification according to the project notes. The in-app privacy policy and terms are drafts.
+
 ## Docs
+
+<p align="center"><img src="docs/assets/readme-docs.svg" alt="" width="880" height="86"></p>
 
 - [Architecture](docs/architecture.md)
 - [Progress checklist](docs/development-progress.md)

@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    await enforceRateLimit(user.id, "delete_account", { limit: 3, windowMinutes: 60 });
+    await enforceRateLimit(user.id, "delete_account");
 
     const admin = getServiceClient();
 
