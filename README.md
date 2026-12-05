@@ -40,6 +40,10 @@ Take a photo of a plant to explore visible signs of common diseases and get educ
 | 📶 **Keep working offline** | Read saved information and queue photos for upload when you reconnect. |
 | 🌐 **Choose your language** | Use the app in English, Telugu, or Hindi. Disease library entries are currently in English. |
 
+## Listen to scan results
+
+On a completed scan, tap **Listen to scan result**. The app reads the assessment, visible symptoms, possible issues, educational notes, and care suggestions in the result’s language. The built-in demo result is in English. If a voice is missing, install one in your device’s text-to-speech settings. Android users who prefer an open-source engine can install [eSpeak NG](https://f-droid.org/packages/com.reecedunn.espeak/) and select it as their preferred text-to-speech engine.
+
 ## Android download
 
 <p align="center"><img src="docs/assets/readme-android.svg" alt="" width="880" height="86"></p>
