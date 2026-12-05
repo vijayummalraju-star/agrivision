@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { router, useSegments } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { useLinkingURL } from 'expo-linking';
 import { authCallbackKey, createSessionFromLink } from '@/src/services/auth';
 import { useAuthStore } from '@/src/store/authStore';
@@ -34,14 +33,7 @@ export function resetProcessedAuthLinks(): void {
 export function useAuthLink(): AuthLinkState {
   const url = useLinkingURL();
   const key = authCallbackKey(url);
-  const segments = useSegments() as string[];
-  const childSegment = segments[1];
-  const childSegmentRef = useRef<string | undefined>(childSegment);
   const [settled, setSettled] = useState<{ key: string; state: AuthLinkState } | null>(null);
-
-  useEffect(() => {
-    childSegmentRef.current = childSegment;
-  }, [childSegment]);
 
   useEffect(() => {
     if (!url || !key) return;
@@ -66,12 +58,6 @@ export function useAuthLink(): AuthLinkState {
 
     createSessionFromLink(url)
       .then((outcome) => {
-        if (outcome === 'recovery') {
-          useAuthStore.getState().setPasswordRecovery(true);
-          if (childSegmentRef.current !== 'reset-password') {
-            router.replace('/(auth)/reset-password');
-          }
-        }
         const liveNext: AuthLinkState = outcome ? { status: 'signedIn' } : { status: 'idle' };
         // After a successful exchange, future mounts (e.g. after sign-out) stay idle.
         processedLinks.set(key, { status: 'done', result: { status: 'idle' } });

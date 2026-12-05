@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   deleteAccount as deleteAccountRequest,
   fetchProfile,
@@ -15,12 +15,12 @@ import {
 import { clearLegacyScanCache, clearUserCache } from '@/src/services/cache';
 import { deleteLocalImage } from '@/src/services/image';
 import { cancelAllReminders } from '@/src/services/notifications';
-import { clearOfflineQueue } from '@/src/services/offline';
+import { useNetwork } from '@/src/hooks/useNetwork';
+import { clearLegacyDraftPhotos, clearOfflineQueue } from '@/src/services/offline';
 import { queryClient } from '@/src/services/queryClient';
 import { useAuthStore } from '@/src/store/authStore';
 import { useOfflineStore } from '@/src/store/offlineStore';
-import { useScanSessionStore } from '@/src/store/scanSessionStore';
-import { useSettingsStore } from '@/src/store/settingsStore';
+import { invalidateScanOwner, useScanSessionStore } from '@/src/store/scanSessionStore';
 
 /**
  * Removes everything on this device that belongs to the signed-in account:
@@ -41,24 +41,10 @@ export async function clearLocalUserData(userId?: string | null): Promise<void> 
   await cancelAllReminders();
 }
 
-/** Loads the profile outside the auth callback and keeps consent in sync. */
+/** Loads the server-authoritative profile outside the auth callback. */
 async function loadProfile(userId: string): Promise<void> {
   try {
-    let profile = await fetchProfile(userId);
-    if (useAuthStore.getState().user?.id !== userId) return;
-
-    const settings = useSettingsStore.getState();
-    const localConsent = settings.aiConsent[userId];
-    if (profile?.ai_consent_at && !localConsent) {
-      settings.setAiConsent(userId, profile.ai_consent_at);
-    } else if (profile && !profile.ai_consent_at && localConsent) {
-      // Consent was given while offline; record it on the server now.
-      try {
-        profile = await updateProfile(userId, { ai_consent_at: localConsent });
-      } catch {
-        // Tried again the next time the profile loads.
-      }
-    }
+    const profile = await fetchProfile(userId);
     if (useAuthStore.getState().user?.id === userId) {
       useAuthStore.getState().setProfile(profile);
     }
@@ -74,8 +60,17 @@ async function loadProfile(userId: string): Promise<void> {
  * requests are deferred with setTimeout.
  */
 export function useAuthBootstrap(): void {
+  const { isConnected } = useNetwork();
+  const wasConnected = useRef(isConnected);
+  useEffect(() => {
+    const userId = useAuthStore.getState().user?.id;
+    if (userId && isConnected && !wasConnected.current) void loadProfile(userId);
+    wasConnected.current = isConnected;
+  }, [isConnected]);
+
   useEffect(() => {
     void clearLegacyScanCache();
+    void clearLegacyDraftPhotos().catch(() => undefined);
     let active = true;
     let lastUserId: string | null = null;
     const store = useAuthStore.getState();
@@ -85,18 +80,18 @@ export function useAuthBootstrap(): void {
       const previousUserId = lastUserId;
       const nextUserId = session?.user.id ?? null;
       lastUserId = nextUserId;
-      if (event === 'PASSWORD_RECOVERY') {
-        store.setPasswordRecovery(true);
-      } else if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
-        store.setPasswordRecovery(false);
-      }
       if (previousUserId && nextUserId && previousUserId !== nextUserId) {
         queryClient.clear();
         useScanSessionStore.getState().clear();
         useOfflineStore.getState().reset();
         void clearUserCache(previousUserId);
       }
-      store.setSession(session);
+      if (
+        previousUserId && nextUserId === previousUserId &&
+        (event === 'PASSWORD_RECOVERY' ||
+          (event === 'SIGNED_IN' && session?.access_token !== useAuthStore.getState().session?.access_token))
+      ) invalidateScanOwner();
+      store.setSession(session, event);
 
       if (!nextUserId) {
         store.setProfile(null);
@@ -170,15 +165,13 @@ export function useAuth() {
   }, []);
 
   const deleteAccount = useCallback(async () => {
-    const userId = useAuthStore.getState().user?.id;
     await deleteAccountRequest();
-    if (userId) useSettingsStore.getState().clearAiConsent(userId);
   }, []);
 
   const saveProfile = useCallback(
-    async (changes: Partial<EditableProfileFields>) => {
+    async (changes: Partial<EditableProfileFields>, expectedUserId?: string) => {
       const userId = useAuthStore.getState().user?.id;
-      if (!userId) throw new Error('errors.sessionExpired');
+      if (!userId || (expectedUserId && expectedUserId !== userId)) throw new Error('errors.sessionExpired');
       const updated = await updateProfile(userId, changes);
       useAuthStore.getState().setProfile(updated);
       return updated;

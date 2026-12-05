@@ -1,6 +1,7 @@
-import type { Session } from '@supabase/supabase-js';
+import { AuthApiError, type AuthChangeEvent, type Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
+import { APP_CONFIG } from '@/src/constants/config';
 import { supabase } from '@/src/services/supabase';
 import { toEdgeFunctionError } from '@/src/services/functionErrors';
 import { useAuthStore } from '@/src/store/authStore';
@@ -178,8 +179,9 @@ async function exchangeAuthLink(url: string): Promise<AuthLinkSessionKind | fals
   );
   if (error) throw error;
 
-  const redirectType = (data as { redirectType?: string | null } | null)?.redirectType;
-  return redirectType === 'recovery' || callbackPath(url) === '/reset-password' ? 'recovery' : 'signedIn';
+  if (!data.session) return false;
+  const redirectType = (data as typeof data & { redirectType?: string | null }).redirectType;
+  return redirectType === 'recovery' ? 'recovery' : 'signedIn';
 }
 
 /** Uses the 6-digit code from the email (when the email template includes one). */
@@ -189,20 +191,43 @@ export async function verifyEmailCode(email: string, token: string, type: 'signu
   return data;
 }
 
-export async function updatePassword(password: string) {
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) throw error;
-  useAuthStore.getState().setPasswordRecovery(false);
+async function updatePasswordForSession(session: Session, password: string, currentPassword?: string) {
+  // Pin the request to the authorized token. The shared SDK updateUser()
+  // resolves its active session asynchronously and could select a different
+  // account if the session changes during submission.
+  const response = await fetch(`${APP_CONFIG.supabaseUrl.replace(/\/$/, '')}/auth/v1/user`, {
+    method: 'PUT',
+    headers: {
+      apikey: APP_CONFIG.supabaseAnonKey,
+      Authorization: `Bearer ${session.access_token}`,
+      'Content-Type': 'application/json',
+      'X-Supabase-Api-Version': '2024-01-01',
+    },
+    body: JSON.stringify({ password, current_password: currentPassword }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { code?: unknown; error_code?: unknown } | null;
+    const code = body?.code ?? body?.error_code;
+    throw new AuthApiError('Password update failed', response.status, typeof code === 'string' ? code : undefined);
+  }
+}
+
+export async function updateRecoveryPassword(password: string) {
+  const { session, passwordRecovery } = useAuthStore.getState();
+  if (!session?.access_token || !passwordRecovery) throw new Error('errors.linkInvalid');
+  await updatePasswordForSession(session, password);
+  useAuthStore.getState().clearPasswordRecovery(session);
 }
 
 /** Confirms the current password before allowing a change from Settings. */
 export async function changePassword(email: string, currentPassword: string, newPassword: string) {
-  const { error: signInError } = await supabase.auth.signInWithPassword({
-    email,
-    password: currentPassword,
-  });
-  if (signInError) throw signInError;
-  await updatePassword(newPassword);
+  const userId = useAuthStore.getState().user?.id;
+  if (!userId) throw new Error('errors.sessionExpired');
+
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password: currentPassword });
+  if (error) throw error;
+  if (!data.session?.access_token || data.session.user.id !== userId) throw new Error('errors.sessionExpired');
+  await updatePasswordForSession(data.session, newPassword, currentPassword);
 }
 
 export async function getSession(): Promise<Session | null> {
@@ -211,7 +236,7 @@ export async function getSession(): Promise<Session | null> {
   return data.session;
 }
 
-export function onAuthStateChange(callback: (event: string, session: Session | null) => void) {
+export function onAuthStateChange(callback: (event: AuthChangeEvent, session: Session | null) => void) {
   const { data } = supabase.auth.onAuthStateChange(callback);
   return data.subscription;
 }

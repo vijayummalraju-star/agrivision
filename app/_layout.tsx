@@ -9,6 +9,7 @@ import { resolveAuthRedirect } from '@/src/components/navigation/authRedirect';
 import { stackHeaderOptions } from '@/src/components/navigation/stackHeaderOptions';
 import i18n, { setAppLanguage } from '@/src/i18n';
 import { useAuthBootstrap } from '@/src/hooks/useAuth';
+import { useAuthLink } from '@/src/hooks/useAuthLink';
 import { useLocale } from '@/src/hooks/useLocale';
 import { useNetwork } from '@/src/hooks/useNetwork';
 import { useOfflineSync } from '@/src/hooks/useOfflineSync';
@@ -26,8 +27,7 @@ void SplashScreen.preventAutoHideAsync();
 
 /**
  * Keeps signed-out users on the auth screens and signed-in users out of them.
- * `reset-password` stays open while signed in: the link in the reset email
- * signs the user in so that they can choose a new password.
+ * A verified recovery session stays on the password reset screen.
  */
 function useAuthGuard(ready: boolean) {
   const segments = useSegments() as string[];
@@ -88,6 +88,7 @@ function RootNavigator() {
   const ready = initialized && settingsReady;
 
   useAuthBootstrap();
+  useAuthLink();
   useAuthGuard(ready);
   useOfflineSync(signedIn);
 
