@@ -43,23 +43,33 @@ async function writeQueue(items: OfflineQueueItem[]): Promise<void> {
   await AsyncStorage.setItem(APP_CONFIG.offlineQueueKey, JSON.stringify(items));
 }
 
-export async function enqueueOfflineScan(
+let queueWrite = Promise.resolve();
+
+function updateQueue<T>(operation: () => Promise<T>): Promise<T> {
+  const result = queueWrite.then(operation);
+  queueWrite = result.then(() => undefined, () => undefined);
+  return result;
+}
+
+export function enqueueOfflineScan(
   item: Omit<OfflineQueueItem, 'id' | 'createdAt' | 'type'>,
 ): Promise<OfflineQueueItem> {
-  const queue = await readQueue();
-  const mine = queue.filter((q) => q.userId === item.userId);
-  if (mine.length >= MAX_OFFLINE_ITEMS) {
-    throw new Error('OFFLINE_QUEUE_FULL');
-  }
-  const entry: OfflineQueueItem = {
-    id: `offline_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    type: 'scan_upload',
-    createdAt: new Date().toISOString(),
-    ...item,
-  };
-  queue.push(entry);
-  await writeQueue(queue);
-  return entry;
+  return updateQueue(async () => {
+    const queue = await readQueue();
+    const mine = queue.filter((q) => q.userId === item.userId);
+    if (mine.length >= MAX_OFFLINE_ITEMS) {
+      throw new Error('OFFLINE_QUEUE_FULL');
+    }
+    const entry: OfflineQueueItem = {
+      id: `offline_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      type: 'scan_upload',
+      createdAt: new Date().toISOString(),
+      ...item,
+    };
+    queue.push(entry);
+    await writeQueue(queue);
+    return entry;
+  });
 }
 
 /** Drafts for one user, oldest first. */
@@ -71,15 +81,19 @@ export async function getOfflineQueue(userId: string): Promise<OfflineQueueItem[
 /** Keeps a draft that cannot be sent again, and records a translated reason. */
 export async function markOfflineSyncError(id: string, errorKey: string): Promise<void> {
   const key = asDraftErrorKey(errorKey) ?? 'errors.scanFailed';
-  const queue = await readQueue();
-  await writeQueue(queue.map((item) => (item.id === id ? { ...item, syncError: key } : item)));
+  await updateQueue(async () => {
+    const queue = await readQueue();
+    await writeQueue(queue.map((item) => (item.id === id ? { ...item, syncError: key } : item)));
+  });
 }
 
 export async function setOfflineStoragePath(id: string, storagePath: string | null): Promise<void> {
-  const queue = await readQueue();
-  await writeQueue(
-    queue.map((item) => (item.id === id ? { ...item, storagePath: storagePath ?? undefined } : item)),
-  );
+  await updateQueue(async () => {
+    const queue = await readQueue();
+    await writeQueue(
+      queue.map((item) => (item.id === id ? { ...item, storagePath: storagePath ?? undefined } : item)),
+    );
+  });
 }
 
 /** True when `value` is an i18n key this app is allowed to show for a draft. */
@@ -88,12 +102,22 @@ export function asDraftErrorKey(value: string | undefined): string | null {
   return /^(errors|validation)\.[A-Za-z0-9]+$/.test(value) ? value : null;
 }
 
-export async function removeOfflineItem(id: string): Promise<void> {
-  const queue = await readQueue();
-  await writeQueue(queue.filter((q) => q.id !== id));
+export async function removeOfflineItem(id: string, userId: string): Promise<void> {
+  await updateQueue(async () => {
+    const queue = await readQueue();
+    await writeQueue(queue.filter((q) => q.id !== id || q.userId !== userId));
+  });
 }
 
-/** Removes every draft on this device (used on sign-out and account deletion). */
-export async function clearOfflineQueue(): Promise<void> {
-  await AsyncStorage.removeItem(APP_CONFIG.offlineQueueKey);
+/** Removes the departing account's drafts and returns their photo references. */
+export function clearOfflineQueue(userId?: string): Promise<OfflineQueueItem[]> {
+  return updateQueue(async () => {
+    const queue = await readQueue();
+    if (!userId) {
+      await AsyncStorage.removeItem(APP_CONFIG.offlineQueueKey);
+      return queue;
+    }
+    await writeQueue(queue.filter((item) => item.userId !== userId));
+    return queue.filter((item) => item.userId === userId);
+  });
 }

@@ -4,7 +4,7 @@ import { EDUCATIONAL_DISCLAIMER } from '@/src/constants/disclaimer';
 import { analyzePlantResponseSchema } from '@/src/schemas/aiResult';
 import type { AnalyzeRequestInput } from '@/src/schemas/scan';
 import type { AnalyzePlantInvokeResult, AssessmentStatus } from '@/src/types/ai';
-import type { Scan, ScanResultRow } from '@/src/types/database';
+import type { Scan, ScanResultRow, ScanSummary } from '@/src/types/database';
 import { validateAndCompressImage } from '@/src/services/image';
 import { removePlantImage, uploadPlantImage } from '@/src/services/storage';
 import { EdgeFunctionError, toEdgeFunctionError } from '@/src/services/functionErrors';
@@ -121,6 +121,18 @@ export async function listScansPage(params: {
   if (searchFilter) query = query.or(searchFilter);
 
   const { data, error } = await query;
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function listRecentScanSummaries(userId: string, limit: number): Promise<ScanSummary[]> {
+  const { data, error } = await supabase
+    .from('scans')
+    .select('id, plant_name, crop_type, created_at, status, assessment_status, summary')
+    .eq('user_id', userId)
+    .neq('status', 'deleted')
+    .order('created_at', { ascending: false })
+    .limit(limit);
   if (error) throw error;
   return data ?? [];
 }

@@ -12,10 +12,10 @@ import {
   updateProfile,
   type EditableProfileFields,
 } from '@/src/services/auth';
-import { clearUserCache } from '@/src/services/cache';
+import { clearLegacyScanCache, clearUserCache } from '@/src/services/cache';
 import { deleteLocalImage } from '@/src/services/image';
 import { cancelAllReminders } from '@/src/services/notifications';
-import { clearOfflineQueue, getOfflineQueue } from '@/src/services/offline';
+import { clearOfflineQueue } from '@/src/services/offline';
 import { queryClient } from '@/src/services/queryClient';
 import { useAuthStore } from '@/src/store/authStore';
 import { useOfflineStore } from '@/src/store/offlineStore';
@@ -32,15 +32,12 @@ export async function clearLocalUserData(userId?: string | null): Promise<void> 
   useScanSessionStore.getState().clear();
   useOfflineStore.getState().reset();
   try {
-    if (userId) {
-      const drafts = await getOfflineQueue(userId);
-      drafts.forEach((draft) => deleteLocalImage(draft.localUri));
-    }
-    await clearOfflineQueue();
+    const drafts = await clearOfflineQueue(userId ?? undefined);
+    drafts.forEach((draft) => deleteLocalImage(draft.localUri));
   } catch {
     // Storage unavailable; nothing more can be done here.
   }
-  await clearUserCache();
+  await clearUserCache(userId);
   await cancelAllReminders();
 }
 
@@ -78,6 +75,7 @@ async function loadProfile(userId: string): Promise<void> {
  */
 export function useAuthBootstrap(): void {
   useEffect(() => {
+    void clearLegacyScanCache();
     let active = true;
     let lastUserId: string | null = null;
     const store = useAuthStore.getState();
@@ -92,12 +90,18 @@ export function useAuthBootstrap(): void {
       } else if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
         store.setPasswordRecovery(false);
       }
+      if (previousUserId && nextUserId && previousUserId !== nextUserId) {
+        queryClient.clear();
+        useScanSessionStore.getState().clear();
+        useOfflineStore.getState().reset();
+        void clearUserCache(previousUserId);
+      }
       store.setSession(session);
 
       if (!nextUserId) {
         store.setProfile(null);
         if (event === 'SIGNED_OUT') {
-          setTimeout(() => void clearLocalUserData(previousUserId), 0);
+          void clearLocalUserData(previousUserId);
         }
         return;
       }

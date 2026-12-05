@@ -7,6 +7,7 @@ import {
   deleteScan,
   getScan,
   getScanResult,
+  listRecentScanSummaries,
   listScansPage,
   retryScan,
   sanitizeSearchTerm,
@@ -58,9 +59,11 @@ export function useRecentScans(limit = 3) {
   return useQuery({
     queryKey: scanKeys.recent(userId),
     enabled: Boolean(userId),
-    queryFn: async () => {
-      const result = await withOfflineFallback<Scan[]>(cacheKeys.recentScans(userId!), () =>
-        listScansPage({ userId: userId!, page: 0, pageSize: limit }),
+    queryFn: async ({ signal }) => {
+      const result = await withOfflineFallback(
+        cacheKeys.recentScans(userId!),
+        () => listRecentScanSummaries(userId!, limit),
+        () => !signal.aborted && useAuthStore.getState().user?.id === userId,
       );
       return { scans: result.value, fromCache: result.fromCache };
     },
