@@ -23,8 +23,13 @@ export const useAuthStore = create<AuthState>((set) => ({
   profile: null,
   passwordRecovery: false,
   initialized: false,
-  setSession: (session) => set({ session, user: session?.user ?? null }),
-  setProfile: (profile) => set({ profile }),
+  setSession: (session) =>
+    set((state) => {
+      const user = session?.user ?? null;
+      return { session, user, profile: state.profile?.id === user?.id ? state.profile : null };
+    }),
+  setProfile: (profile) =>
+    set((state) => (!profile || (state.user && profile.id === state.user.id) ? { profile } : state)),
   setPasswordRecovery: (passwordRecovery) => set({ passwordRecovery }),
   setInitialized: (initialized) => set({ initialized }),
   reset: () => set({ session: null, user: null, profile: null, passwordRecovery: false }),

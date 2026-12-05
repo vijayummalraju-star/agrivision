@@ -12,8 +12,23 @@ type Entry<T> = { savedAt: string; value: T };
 
 export const cacheKeys = {
   diseases: `${PREFIX}diseases`,
-  recentScans: (userId: string) => `${USER_PREFIX}${userId}/recent-scans`,
+  recentScans: (userId: string) => `${USER_PREFIX}${userId}/recent-scan-summaries`,
 };
+
+let privateCacheOperation = Promise.resolve();
+
+function queuePrivateCacheOperation(operation: () => Promise<void>): Promise<void> {
+  privateCacheOperation = privateCacheOperation.then(operation).catch(() => undefined);
+  return privateCacheOperation;
+}
+
+export function clearLegacyScanCache(): Promise<void> {
+  return queuePrivateCacheOperation(async () => {
+    const keys = await AsyncStorage.getAllKeys();
+    const legacyKeys = keys.filter((key) => key.startsWith(USER_PREFIX) && key.endsWith('/recent-scans'));
+    if (legacyKeys.length) await AsyncStorage.multiRemove(legacyKeys);
+  });
+}
 
 export async function writeCache<T>(key: string, value: T): Promise<void> {
   try {
@@ -36,14 +51,13 @@ export async function readCache<T>(key: string): Promise<Entry<T> | null> {
 }
 
 /** Removes every cached item that belongs to a signed-in user. */
-export async function clearUserCache(): Promise<void> {
-  try {
+export function clearUserCache(userId?: string | null): Promise<void> {
+  const prefix = userId ? `${USER_PREFIX}${userId}/` : USER_PREFIX;
+  return queuePrivateCacheOperation(async () => {
     const keys = await AsyncStorage.getAllKeys();
-    const userKeys = keys.filter((key) => key.startsWith(USER_PREFIX));
-    if (userKeys.length > 0) await AsyncStorage.multiRemove(userKeys);
-  } catch {
-    // Best effort.
-  }
+    const userKeys = keys.filter((key) => key.startsWith(prefix));
+    if (userKeys.length) await AsyncStorage.multiRemove(userKeys);
+  });
 }
 
 /**
@@ -53,14 +67,22 @@ export async function clearUserCache(): Promise<void> {
 export async function withOfflineFallback<T>(
   key: string,
   load: () => Promise<T>,
+  canUseCache?: () => boolean,
 ): Promise<{ value: T; fromCache: boolean; savedAt: string | null }> {
   try {
     const value = await load();
-    void writeCache(key, value);
+    if (canUseCache) {
+      void queuePrivateCacheOperation(async () => {
+        if (canUseCache()) await writeCache(key, value);
+      });
+    } else {
+      void writeCache(key, value);
+    }
     return { value, fromCache: false, savedAt: null };
   } catch (error) {
+    if (canUseCache && !canUseCache()) throw error;
     const cached = await readCache<T>(key);
-    if (cached) return { value: cached.value, fromCache: true, savedAt: cached.savedAt };
+    if (cached && (!canUseCache || canUseCache())) return { value: cached.value, fromCache: true, savedAt: cached.savedAt };
     throw error;
   }
 }
