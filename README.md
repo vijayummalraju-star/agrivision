@@ -8,7 +8,7 @@ Scan. Detect. Protect.</p>
 </p>
 
 <p align="center">
-  <a href="https://github.com/vijayummalraju-star/agrivision/releases/download/v1.0.0/AgriVision-AI-v1.0.0.apk"><strong>⬇ Download Android APK</strong></a>
+  <a href="https://github.com/vijayummalraju-star/agrivision/releases/download/v1.1.0/AgriVision-AI-v1.1.0.apk"><strong>⬇ Download Android APK</strong></a>
   · <a href="#what-you-can-do">Features</a>
   · <a href="#run-from-source">Developer setup</a>
   · <a href="#safety--privacy">Privacy</a>
@@ -48,9 +48,9 @@ On a completed scan, tap **Listen to scan result**. The app reads the assessment
 
 <p align="center"><img src="docs/assets/readme-android.svg" alt="" width="880" height="86"></p>
 
-**[Download AgriVision AI v1.0.0 for Android](https://github.com/vijayummalraju-star/agrivision/releases/download/v1.0.0/AgriVision-AI-v1.0.0.apk)** · [Release notes and SHA-256](https://github.com/vijayummalraju-star/agrivision/releases/tag/v1.0.0)
+**[Download AgriVision AI v1.1.0 for Android](https://github.com/vijayummalraju-star/agrivision/releases/download/v1.1.0/AgriVision-AI-v1.1.0.apk)** · [Release notes and SHA-256](https://github.com/vijayummalraju-star/agrivision/releases/tag/v1.1.0)
 
-Open the downloaded APK on your Android phone to install AgriVision AI.
+Open the downloaded APK on your Android phone to install AgriVision AI. This arm64 build updates **AgriVision AI New** in place and installs separately from the original v1.0.0 app.
 
 ## Run from source
 
