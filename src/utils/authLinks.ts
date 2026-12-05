@@ -58,6 +58,41 @@ export function hasAuthLinkParams(params: AuthLinkParams): boolean {
 
 const APP_SCHEME = 'agrivision';
 
+export function authCallbackDestination(url: string): string {
+  return url.split(/[?#]/, 1)[0].replace(/\/$/, '');
+}
+
+const CALLBACK_TTL_MS = 2 * 60 * 1000;
+const MAX_CALLBACKS = 16;
+
+/** Keeps callback deduplication state for a bounded window and number of entries. */
+export function createAuthCallbackCache<T>() {
+  const entries = new Map<string, { value: T; expiresAt: number }>();
+  return {
+    get(key: string): T | undefined {
+      const now = Date.now();
+      for (const [entryKey, entry] of entries) {
+        if (entry.expiresAt <= now) entries.delete(entryKey);
+      }
+      return entries.get(key)?.value;
+    },
+    set(key: string, value: T) {
+      entries.delete(key);
+      entries.set(key, { value, expiresAt: Date.now() + CALLBACK_TTL_MS });
+      if (entries.size > MAX_CALLBACKS) {
+        const oldestKey = entries.keys().next().value;
+        if (oldestKey !== undefined) entries.delete(oldestKey);
+      }
+    },
+    delete(key: string) {
+      entries.delete(key);
+    },
+    clear() {
+      entries.clear();
+    },
+  };
+}
+
 function isLoopbackHost(hostname: string): boolean {
   const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
   return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '0.0.0.0';

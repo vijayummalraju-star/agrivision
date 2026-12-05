@@ -56,7 +56,7 @@ describe('offline scan queue', () => {
 
   it('removes items by id', async () => {
     const item = await enqueueOfflineScan({ userId: USER_A, localUri: 'file:///a.jpg' });
-    await removeOfflineItem(item.id);
+    await removeOfflineItem(item.id, item.userId);
     expect(await getOfflineQueue(USER_A)).toHaveLength(0);
   });
 

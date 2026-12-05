@@ -5,7 +5,7 @@ import { supabase } from '@/src/services/supabase';
 import { toEdgeFunctionError } from '@/src/services/functionErrors';
 import { useAuthStore } from '@/src/store/authStore';
 import type { Profile } from '@/src/types/database';
-import { emailRedirectUrl, hasAuthLinkParams, isRecoveryAuthLink, parseAuthLink } from '@/src/utils/authLinks';
+import { authCallbackDestination, createAuthCallbackCache, emailRedirectUrl, parseAuthLink } from '@/src/utils/authLinks';
 
 /**
  * Deep link written into auth emails. `Linking.createURL` is `agrivision://`
@@ -18,6 +18,31 @@ import { emailRedirectUrl, hasAuthLinkParams, isRecoveryAuthLink, parseAuthLink 
  */
 function appLink(path: string): string {
   return emailRedirectUrl(path, Linking.createURL(path));
+}
+
+function callbackPath(url: string): '/login' | '/reset-password' | null {
+  if (url.length > 8192) return null;
+  const destination = authCallbackDestination(url);
+  const usesRuntimeOrigin = /^(?:https?|exps?):\/\//.test(destination);
+  for (const path of ['/login', '/reset-password'] as const) {
+    if (destination === `agrivision:/${path}` || destination === `agrivision://${path}`) return path;
+    if (usesRuntimeOrigin && destination === authCallbackDestination(appLink(path))) {
+      return path;
+    }
+  }
+  return null;
+}
+
+export function authCallbackKey(url: string | null): string | null {
+  if (!url) return null;
+  const path = callbackPath(url);
+  if (!path) return null;
+  const { code, flowId, errorCode, errorDescription } = parseAuthLink(url);
+  if (errorDescription) return JSON.stringify([path, 'error', errorCode?.slice(0, 64)]);
+  if (code && code.length <= 1024 && (!flowId || flowId.length <= 256)) {
+    return JSON.stringify([path, code, flowId]);
+  }
+  return null;
 }
 
 export async function signInWithEmail(email: string, password: string) {
@@ -120,17 +145,18 @@ export type AuthLinkSessionKind = 'signedIn' | 'recovery';
  * session. Only PKCE codes paired with a verifier stored on this device are
  * accepted; raw URL tokens and token hashes are ignored.
  */
-const linkExchanges = new Map<string, Promise<AuthLinkSessionKind | false>>();
+const linkExchanges = createAuthCallbackCache<Promise<AuthLinkSessionKind | false>>();
 
 export async function createSessionFromLink(url: string | null): Promise<AuthLinkSessionKind | false> {
-  if (!url) return false;
-  const existing = linkExchanges.get(url);
+  const key = authCallbackKey(url);
+  if (!url || !key) return false;
+  const existing = linkExchanges.get(key);
   if (existing) return existing;
 
   const pending = exchangeAuthLink(url);
-  linkExchanges.set(url, pending);
+  linkExchanges.set(key, pending);
   void pending.catch(() => {
-    if (linkExchanges.get(url) === pending) linkExchanges.delete(url);
+    if (linkExchanges.get(key) === pending) linkExchanges.delete(key);
   });
   return pending;
 }
@@ -138,13 +164,13 @@ export async function createSessionFromLink(url: string | null): Promise<AuthLin
 async function exchangeAuthLink(url: string): Promise<AuthLinkSessionKind | false> {
   const params = parseAuthLink(url);
   if (params.errorDescription) {
-    // The UI shows only a translated message, so the server's reason goes to the dev console.
-    if (__DEV__) console.warn('Auth redirect error', params.errorCode, params.errorDescription);
+    // Log only the short error code in development.
+    if (__DEV__) console.warn('Auth redirect error', params.errorCode?.slice(0, 64));
     const redirectError = new Error('errors.signInFailed') as Error & { code?: string };
     if (params.errorCode) redirectError.code = params.errorCode;
     throw redirectError;
   }
-  if (!hasAuthLinkParams(params) || !params.code) return false;
+  if (!params.code) return false;
 
   const { data, error } = await supabase.auth.exchangeCodeForSession(
     params.code,
@@ -153,7 +179,7 @@ async function exchangeAuthLink(url: string): Promise<AuthLinkSessionKind | fals
   if (error) throw error;
 
   const redirectType = (data as { redirectType?: string | null } | null)?.redirectType;
-  return redirectType === 'recovery' || isRecoveryAuthLink(url) ? 'recovery' : 'signedIn';
+  return redirectType === 'recovery' || callbackPath(url) === '/reset-password' ? 'recovery' : 'signedIn';
 }
 
 /** Uses the 6-digit code from the email (when the email template includes one). */

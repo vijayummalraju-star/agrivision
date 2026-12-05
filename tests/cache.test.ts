@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   cacheKeys,
+  clearLegacyScanCache,
   clearUserCache,
   readCache,
   withOfflineFallback,
@@ -46,6 +47,28 @@ describe('offline cache', () => {
     expect(await readCache('k')).toBeNull();
     await AsyncStorage.setItem('k', JSON.stringify({ value: 1 }));
     expect(await readCache('k')).toBeNull();
+  });
+
+  it('removes old full-row caches while keeping scan summaries', async () => {
+    const legacyKey = '@agrivision/cache/user/user-a/recent-scans';
+    const summaryKey = cacheKeys.recentScans('user-a');
+    await writeCache(legacyKey, [{ user_notes: 'private' }]);
+    await writeCache(summaryKey, [{ id: 1 }]);
+    await clearLegacyScanCache();
+    expect(await readCache(legacyKey)).toBeNull();
+    expect((await readCache(summaryKey))?.value).toEqual([{ id: 1 }]);
+  });
+
+  it('skips a delayed cache write after the account is no longer active', async () => {
+    const key = cacheKeys.recentScans('user-a');
+    let active = true;
+    const result = withOfflineFallback(key, async () => {
+      active = false;
+      return [{ id: 1 }];
+    }, () => active);
+    await result;
+    await flush();
+    expect(await readCache(key)).toBeNull();
   });
 
   it('removes user data on sign-out but keeps the public disease library', async () => {

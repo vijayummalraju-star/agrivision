@@ -7,16 +7,16 @@ import { Text } from '@/src/components/ui/Text';
 import { useLocale } from '@/src/hooks/useLocale';
 import { useTheme } from '@/src/hooks/useTheme';
 import { spacing } from '@/src/theme';
-import type { Scan } from '@/src/types/database';
+import type { ScanSummary } from '@/src/types/database';
 import { cropKeyFromValue, formatDateTime } from '@/src/utils/format';
 
 type Props = {
-  scan: Scan;
+  scan: ScanSummary;
   onPress: () => void;
   onDelete?: () => void;
 };
 
-export function scanBadgeStatus(scan: Scan): BadgeStatus {
+export function scanBadgeStatus(scan: ScanSummary): BadgeStatus {
   if (scan.status === 'failed') return 'failed';
   if (scan.status === 'completed' && scan.assessment_status) return scan.assessment_status;
   return 'pending';

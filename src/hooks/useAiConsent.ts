@@ -10,7 +10,9 @@ import { useSettingsStore } from '@/src/store/settingsStore';
  */
 export function useAiConsent() {
   const userId = useAuthStore((s) => s.user?.id);
-  const profileConsent = useAuthStore((s) => s.profile?.ai_consent_at ?? null);
+  const profileConsent = useAuthStore((s) =>
+    s.profile?.id === userId ? s.profile?.ai_consent_at : null,
+  );
   const localConsent = useSettingsStore((s) => (userId ? s.aiConsent[userId] : undefined));
 
   const grant = useCallback(async () => {
