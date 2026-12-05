@@ -18,7 +18,3 @@ export const supabase: SupabaseClient = createClient(
     },
   },
 );
-
-export function isSupabaseReady(): boolean {
-  return Boolean(APP_CONFIG.supabaseUrl && APP_CONFIG.supabaseAnonKey);
-}

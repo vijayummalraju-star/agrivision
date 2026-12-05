@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -9,8 +9,7 @@ import { Notice } from '@/src/components/ui/Notice';
 import { OfflineBanner } from '@/src/components/ui/OfflineBanner';
 import { Screen } from '@/src/components/ui/Screen';
 import { Text } from '@/src/components/ui/Text';
-import { TextInput } from '@/src/components/ui/TextInput';
-import { useFieldError } from '@/src/hooks/useTranslatedErrors';
+import { FormTextInput } from '@/src/components/ui/FormTextInput';
 import { forgotPasswordSchema, type ForgotPasswordInput } from '@/src/schemas/auth';
 import { sendPasswordReset } from '@/src/services/auth';
 import { spacing } from '@/src/theme';
@@ -18,13 +17,12 @@ import { errorMessageKey } from '@/src/utils/errors';
 
 export default function ForgotPasswordScreen() {
   const { t } = useTranslation();
-  const fieldError = useFieldError();
   const [failureKey, setFailureKey] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {
     control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<ForgotPasswordInput>({
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: { email: '' },
@@ -72,24 +70,16 @@ export default function ForgotPasswordScreen() {
       <OfflineBanner />
 
       <View style={styles.form}>
-        <Controller
+        <FormTextInput
           control={control}
           name="email"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextInput
-              label={t('auth.email')}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              keyboardType="email-address"
-              returnKeyType="send"
-              onBlur={onBlur}
-              onChangeText={onChange}
-              onSubmitEditing={() => handleSubmit(onSubmit)()}
-              value={value}
-              error={fieldError(errors.email)}
-            />
-          )}
+          label={t('auth.email')}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          keyboardType="email-address"
+          returnKeyType="send"
+          onSubmitEditing={() => handleSubmit(onSubmit)()}
         />
       </View>
     </Screen>

@@ -3,7 +3,12 @@ import { APP_CONFIG } from '@/src/constants/config';
 import { useLocale } from '@/src/hooks/useLocale';
 import { useNetwork } from '@/src/hooks/useNetwork';
 import { deleteLocalImage, localImageExists } from '@/src/services/image';
-import { getOfflineQueue, markOfflineSyncError, removeOfflineItem } from '@/src/services/offline';
+import {
+  getOfflineQueue,
+  markOfflineSyncError,
+  removeOfflineItem,
+  setOfflineStoragePath,
+} from '@/src/services/offline';
 import { classifyOfflineScanError } from '@/src/services/offlineSyncPolicy';
 import { errorMessageKey } from '@/src/utils/errors';
 import { queryClient } from '@/src/services/queryClient';
@@ -64,17 +69,26 @@ export function useOfflineSync(enabled = true) {
           await markOfflineSyncError(itemId, errorMessageKey(error, 'errors.scanFailed'));
         };
         const send = (item: (typeof queue)[number], plantId: string | undefined) =>
-          analyzePlantFromImage({
-            userId,
-            localUri: item.localUri,
-            mimeType: item.mimeType,
-            width: item.width,
-            height: item.height,
-            plantId,
-            userNotes: item.userNotes,
-            cropType: cropEnglishName(item.cropType) ?? item.cropType,
-            locale,
-          });
+          analyzePlantFromImage(
+            {
+              userId,
+              localUri: item.localUri,
+              mimeType: item.mimeType,
+              width: item.width,
+              height: item.height,
+              plantId,
+              userNotes: item.userNotes,
+              cropType: cropEnglishName(item.cropType) ?? item.cropType,
+              locale,
+              storagePath: item.storagePath,
+            },
+            {
+              onUploaded: async (storagePath) => {
+                item.storagePath = storagePath ?? undefined;
+                await setOfflineStoragePath(item.id, storagePath);
+              },
+            },
+          );
 
         for (const item of queue) {
           if (useAuthStore.getState().user?.id !== userId) break;
