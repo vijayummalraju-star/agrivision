@@ -368,6 +368,10 @@
     "sources": "Sources to consult"
   },
   "result": {
+    "listen": "Listen to scan result",
+    "stopReading": "Stop reading",
+    "voiceUnavailable": "A voice for this result’s language is unavailable. Install it in your device’s text-to-speech settings and try again.",
+    "speechFailed": "The scan result could not be read aloud. Check your device’s text-to-speech settings and try again.",
     "unknownPlant": "Plant not identified",
     "statusHelp": {
       "healthy": "No clear signs of a problem are visible in this photo.",
