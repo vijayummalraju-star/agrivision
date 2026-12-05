@@ -19,7 +19,7 @@ import { useLocale } from '@/src/hooks/useLocale';
 import { useDeleteScan, useRetryScan, useScan, useScanImageUrl, useScanResult } from '@/src/hooks/useScans';
 import { analyzePlantResponseSchema } from '@/src/schemas/aiResult';
 import { EdgeFunctionError } from '@/src/services/functionErrors';
-import { useScanSessionStore } from '@/src/store/scanSessionStore';
+import { isCurrentScanOwner, useScanSessionStore } from '@/src/store/scanSessionStore';
 import { spacing } from '@/src/theme';
 import type { AnalyzePlantResponse } from '@/src/types/ai';
 import { errorMessageKey } from '@/src/utils/errors';
@@ -36,7 +36,9 @@ export default function ScanResultScreen() {
   const isDemoId = Boolean(id?.startsWith('demo-'));
   const scanId = isDemoId ? undefined : id;
 
-  const sessionResult = useScanSessionStore((s) => (s.lastResult?.scanId === id ? s.lastResult : null));
+  const sessionResult = useScanSessionStore((s) =>
+    isCurrentScanOwner(s.owner) && s.lastResult?.scanId === id ? s.lastResult : null,
+  );
   const localUri = useScanSessionStore((s) => s.pendingUri);
 
   const scan = useScan(scanId);

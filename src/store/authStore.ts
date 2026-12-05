@@ -1,4 +1,4 @@
-import type { Session, User } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { create } from 'zustand';
 import type { Profile } from '@/src/types/database';
 
@@ -10,9 +10,9 @@ type AuthState = {
   passwordRecovery: boolean;
   /** True once the saved session has been read (or found to be missing). */
   initialized: boolean;
-  setSession: (session: Session | null) => void;
+  setSession: (session: Session | null, event?: AuthChangeEvent) => void;
   setProfile: (profile: Profile | null) => void;
-  setPasswordRecovery: (value: boolean) => void;
+  clearPasswordRecovery: (session: Session) => void;
   setInitialized: (value: boolean) => void;
   reset: () => void;
 };
@@ -23,14 +23,27 @@ export const useAuthStore = create<AuthState>((set) => ({
   profile: null,
   passwordRecovery: false,
   initialized: false,
-  setSession: (session) =>
+  setSession: (session, event) =>
     set((state) => {
       const user = session?.user ?? null;
-      return { session, user, profile: state.profile?.id === user?.id ? state.profile : null };
+      // The SDK emits PASSWORD_RECOVERY only after a successful PKCE exchange
+      // with recovery metadata or verified recovery OTP. Never trust a URL hint.
+      const sameSession = session?.access_token === state.session?.access_token && user?.id === state.user?.id;
+      const passwordRecovery = Boolean(session?.access_token && (
+        event === 'PASSWORD_RECOVERY' ||
+        (event !== 'SIGNED_IN' && event !== 'SIGNED_OUT' && state.passwordRecovery && sameSession)
+      ));
+      return {
+        session,
+        user,
+        profile: state.profile?.id === user?.id ? state.profile : null,
+        passwordRecovery,
+      };
     }),
   setProfile: (profile) =>
     set((state) => (!profile || (state.user && profile.id === state.user.id) ? { profile } : state)),
-  setPasswordRecovery: (passwordRecovery) => set({ passwordRecovery }),
+  clearPasswordRecovery: (session) =>
+    set((state) => (state.session?.access_token === session.access_token ? { passwordRecovery: false } : state)),
   setInitialized: (initialized) => set({ initialized }),
   reset: () => set({ session: null, user: null, profile: null, passwordRecovery: false }),
 }));

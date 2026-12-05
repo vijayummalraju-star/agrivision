@@ -477,6 +477,29 @@ describe('Supabase migrations + seed (PGlite)', () => {
   });
 
   describe('private plant-images storage', () => {
+    beforeEach(async () => {
+      await db.query('UPDATE public.profiles SET ai_consent_at = now() WHERE id = $1', [USER_A]);
+    });
+
+    it('requires current consent for writes to the user’s own scan folder', async () => {
+      const name = `${USER_A}/consent-check.jpg`;
+      const insert = () => as(
+        db, asA, `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('plant-images', $1, $2)`,
+        [name, USER_A],
+      );
+      await db.query('UPDATE public.profiles SET ai_consent_at = NULL WHERE id = $1', [USER_A]);
+      await expect(insert()).rejects.toThrow(DENIED);
+      await db.query('UPDATE public.profiles SET ai_consent_at = now() WHERE id = $1', [USER_A]);
+      await insert();
+      await db.query('UPDATE public.profiles SET ai_consent_at = NULL WHERE id = $1', [USER_A]);
+      await expect(
+        as(db, asA, 'UPDATE storage.objects SET name = $1 WHERE name = $2', [
+          `${USER_A}/renamed.jpg`, name,
+        ]),
+      ).rejects.toThrow(DENIED);
+      await as(db, asA, 'DELETE FROM storage.objects WHERE name = $1', [name]);
+    });
+
     it('user A cannot list or read user B objects', async () => {
       const { rows } = await as(db, asA, `SELECT name FROM storage.objects`);
       expect(rows).toEqual([]);

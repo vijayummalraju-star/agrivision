@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
-import { useScanSessionStore } from '@/src/store/scanSessionStore';
+import { getCurrentScanOwner, isCurrentScanOwner, useScanSessionStore } from '@/src/store/scanSessionStore';
 
 export type PhotoSource = 'camera' | 'gallery';
 
@@ -19,7 +19,7 @@ type PickerTarget = { plantId?: string | null; cropType?: string | null };
 
 /** One photo operation at a time, shared by every mounted picker (Home and Scan). */
 let photoOperation: Promise<void> | null = null;
-let pendingRecovery: Promise<'none' | 'opened' | 'failed'> | null = null;
+let pendingRecovery: Promise<boolean> | null = null;
 
 /** Lets tests run the one-time camera recovery again. */
 export function resetPendingPhotoRecovery(): void {
@@ -41,50 +41,19 @@ function beginPhotoOperation(task: () => Promise<void>): Promise<void> | null {
   return current;
 }
 
-function acceptPhoto(asset: ImagePicker.ImagePickerAsset, target: PickerTarget): void {
-  const session = useScanSessionStore.getState();
-  session.clear();
-  session.setPending({
-    uri: asset.uri,
-    mimeType: asset.mimeType,
-    width: asset.width,
-    height: asset.height,
-  });
-  session.setPlantId(target.plantId ?? null);
-  session.setCropType(target.cropType ?? null);
-  pushOnce('/scan/preview');
-}
-
 /**
- * If Android destroyed the app while the system camera was open, the photo is
- * still available once. There is no in-app camera preview; capture stays on
- * the system camera and gallery.
+ * Android can return a leftover photo after process death, without its original
+ * account or session identity. Consume it without opening or storing it.
  */
-function recoverPendingPhoto(): Promise<'none' | 'opened' | 'failed'> {
+function discardUnownedPendingPhoto(): Promise<boolean> {
   if (pendingRecovery) return pendingRecovery;
   pendingRecovery = (async () => {
-    if (photoOperation) return 'none';
-    let status: 'none' | 'opened' | 'failed' = 'none';
-    const operation = beginPhotoOperation(async () => {
-      try {
-        const pending = await ImagePicker.getPendingResultAsync();
-        if (!pending) return;
-        if (!('canceled' in pending)) {
-          status = 'failed';
-          return;
-        }
-        if (pending.canceled) return;
-        const asset = pending.assets[0];
-        if (!asset?.uri) return;
-        acceptPhoto(asset, {});
-        status = 'opened';
-      } catch {
-        status = 'failed';
-      }
-    });
-    if (!operation) return 'none';
-    await operation;
-    return status;
+    try {
+      const pending = await ImagePicker.getPendingResultAsync();
+      return pending !== null && !('canceled' in pending);
+    } catch {
+      return true;
+    }
   })();
   return pendingRecovery;
 }
@@ -101,8 +70,8 @@ export function usePhotoPicker(target: PickerTarget = {}): PhotoPickerState {
 
   useEffect(() => {
     let active = true;
-    void recoverPendingPhoto().then((status) => {
-      if (active && status === 'failed') setFailed(true);
+    void discardUnownedPendingPhoto().then((failed) => {
+      if (active && failed) setFailed(true);
     });
     return () => {
       active = false;
@@ -111,16 +80,20 @@ export function usePhotoPicker(target: PickerTarget = {}): PhotoPickerState {
 
   const pick = useCallback(
     async (source: PhotoSource) => {
-      if (photoOperation) return;
+      const owner = getCurrentScanOwner();
+      if (photoOperation || !owner) return;
       setBusy(source);
       setDenied(null);
       setFailed(false);
       const operation = beginPhotoOperation(async () => {
         try {
+          await discardUnownedPendingPhoto();
+          if (!isCurrentScanOwner(owner)) return;
           const permission =
             source === 'camera'
               ? await ImagePicker.requestCameraPermissionsAsync()
               : await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (!isCurrentScanOwner(owner)) return;
           if (!permission.granted) {
             setDenied({ source, canAskAgain: permission.canAskAgain });
             return;
@@ -137,11 +110,14 @@ export function usePhotoPicker(target: PickerTarget = {}): PhotoPickerState {
               ? await ImagePicker.launchCameraAsync(options)
               : await ImagePicker.launchImageLibraryAsync(options);
           const asset = result.canceled ? null : result.assets[0];
-          if (!asset) return;
-
-          acceptPhoto(asset, { plantId, cropType });
+          if (!asset?.uri) return;
+          const accepted = useScanSessionStore.getState().setPending(
+            { uri: asset.uri, mimeType: asset.mimeType, width: asset.width, height: asset.height, plantId, cropType },
+            owner,
+          );
+          if (accepted) pushOnce('/scan/preview');
         } catch {
-          setFailed(true);
+          if (isCurrentScanOwner(owner)) setFailed(true);
         } finally {
           setBusy(null);
         }

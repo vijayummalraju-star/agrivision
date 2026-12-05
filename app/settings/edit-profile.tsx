@@ -20,6 +20,7 @@ import {
 import { pickAvatarPhoto, removeAvatarObject, uploadAvatar } from '@/src/services/avatar';
 import { spacing } from '@/src/theme';
 import { isOwnedAvatarPath } from '@/src/utils/avatarPath';
+import { useAuthStore } from '@/src/store/authStore';
 import { errorMessageKey } from '@/src/utils/errors';
 
 type NoticeState = { tone: 'error' | 'success'; key: string } | null;
@@ -60,10 +61,10 @@ export default function EditProfileScreen() {
     const previous = profile?.avatar_url ?? null;
     try {
       const image = await pickAvatarPhoto();
-      if (!image) return;
+      if (!image || useAuthStore.getState().user?.id !== user.id) return;
       const path = await uploadAvatar(user.id, image);
       try {
-        await saveProfile({ avatar_url: path });
+        await saveProfile({ avatar_url: path }, user.id);
       } catch (error) {
         await removeAvatarObject(user.id, path).catch(() => undefined);
         throw error;
@@ -86,7 +87,7 @@ export default function EditProfileScreen() {
     const path = profile.avatar_url;
     try {
       if (isOwnedAvatarPath(path, user.id)) await removeAvatarObject(user.id, path);
-      await saveProfile({ avatar_url: null });
+      await saveProfile({ avatar_url: null }, user.id);
       setNotice({ tone: 'success', key: 'settings.photoRemoved' });
     } catch (error) {
       setNotice({ tone: 'error', key: errorMessageKey(error, 'errors.photoUpdateFailed') });

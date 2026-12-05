@@ -30,12 +30,38 @@ describe('offline sync retry', () => {
     useOfflineStore.getState().reset();
     useAuthStore.getState().reset();
     useAuthStore.getState().setSession({ user: { id: USER_ID } } as never);
+    useAuthStore.getState().setProfile({ id: USER_ID, ai_consent_at: '2026-12-05T00:00:00Z' } as never);
     jest.mocked(localImageExists).mockReturnValue(true);
     jest.mocked(analyzePlantFromImage).mockReset();
   });
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('does not start a queued upload while consent is missing', async () => {
+    await enqueueOfflineScan({ userId: USER_ID, localUri: 'file:///leaf.jpg' });
+    useAuthStore.getState().setProfile(null);
+    await renderHook(() => useOfflineSync(true));
+    await act(async () => jest.advanceTimersByTimeAsync(0));
+    expect(analyzePlantFromImage).not.toHaveBeenCalled();
+  });
+
+  it('cancels its in-flight task when the account changes', async () => {
+    await enqueueOfflineScan({ userId: USER_ID, localUri: 'file:///leaf.jpg' });
+    jest.mocked(analyzePlantFromImage).mockImplementationOnce((_params, options) =>
+      new Promise((_resolve, reject) => {
+        options?.signal?.addEventListener('abort', () => reject(new Error('cancelled')), { once: true });
+      }),
+    );
+    await renderHook(() => useOfflineSync(true));
+    await waitFor(() => expect(analyzePlantFromImage).toHaveBeenCalledTimes(1));
+    const signal = jest.mocked(analyzePlantFromImage).mock.calls[0][1]?.signal;
+    expect(signal?.aborted).toBe(false);
+    await act(async () => {
+      useAuthStore.getState().setSession({ user: { id: 'other' } } as never);
+    });
+    expect(signal?.aborted).toBe(true);
   });
 
   it('sends a rate-limited draft again while the connection stays up', async () => {
