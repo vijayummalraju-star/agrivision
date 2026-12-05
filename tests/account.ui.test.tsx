@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Alert, StyleSheet } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -133,6 +133,31 @@ describe('account screens', () => {
     expect(useAuth().deleteAccount).toHaveBeenCalledTimes(1);
 
     alert.mockRestore();
+  });
+
+  it('offers a dedicated Profile sign-out button and waits for confirmation', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    try {
+      const { useAuth } = jest.requireMock('@/src/hooks/useAuth') as {
+        useAuth: () => { logout: jest.Mock };
+      };
+      const view = await renderScreen(<ProfileTab />);
+      await fireEvent.press(view.getByRole('button', { name: en.settings.signOut }));
+
+      expect(useAuth().logout).not.toHaveBeenCalled();
+      expect(alert).toHaveBeenCalledWith(
+        en.settings.signOut,
+        en.settings.signOutConfirm,
+        expect.any(Array),
+      );
+      const buttons = alert.mock.calls[0]?.[2];
+      await act(async () => {
+        buttons?.find((button) => button.text === en.settings.signOut)?.onPress?.();
+      });
+      expect(useAuth().logout).toHaveBeenCalledTimes(1);
+    } finally {
+      alert.mockRestore();
+    }
   });
 
   it('marks profile navigation as singular so a double tap does not stack the screen', async () => {

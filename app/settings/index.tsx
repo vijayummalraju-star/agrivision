@@ -3,6 +3,7 @@ import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { openSettings } from 'expo-linking';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { confirmSignOut } from '@/src/components/auth/confirmSignOut';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
 import { Avatar } from '@/src/components/ui/Avatar';
 import { Button } from '@/src/components/ui/Button';
@@ -62,23 +63,17 @@ export default function SettingsScreen() {
   };
 
   const confirmLogout = () => {
-    Alert.alert(t('settings.signOut'), t('settings.signOutConfirm'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('settings.signOut'),
-        onPress: async () => {
-          setBusy('logout');
-          setErrorKey(null);
-          try {
-            // The route guard opens the sign-in screen once the session is gone.
-            await logout();
-          } catch (error) {
-            setErrorKey(errorMessageKey(error, 'errors.generic'));
-            setBusy(null);
-          }
-        },
-      },
-    ]);
+    confirmSignOut(t, async () => {
+      setBusy('logout');
+      setErrorKey(null);
+      try {
+        // The route guard opens the sign-in screen once the session is gone.
+        await logout();
+      } catch (error) {
+        setErrorKey(errorMessageKey(error, 'errors.generic'));
+        setBusy(null);
+      }
+    });
   };
 
   const runDelete = async () => {
