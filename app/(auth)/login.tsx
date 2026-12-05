@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AuthForm, type AuthFormHandle } from '@/src/components/auth/AuthForm';
 import { GoogleSignInButton } from '@/src/components/auth/GoogleSignInButton';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
+import { AgriVisionLogo } from '@/src/components/ui/AgriVisionLogo';
 import { Button } from '@/src/components/ui/Button';
 import { LinkText } from '@/src/components/ui/LinkText';
 import { Loading } from '@/src/components/ui/Loading';
@@ -61,6 +62,7 @@ export default function LoginScreen() {
       }
     >
       <View style={styles.header}>
+        <AgriVisionLogo size={56} />
         <Text variant="display">{t('app.name')}</Text>
         <Text secondary>{t('app.tagline')}</Text>
       </View>
