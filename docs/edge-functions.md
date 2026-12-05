@@ -37,7 +37,7 @@ The app reads `code` through `src/services/functionErrors.ts` (`EdgeFunctionErro
 | `PROMPT_REJECTED` | 400 | Notes/message matched the prompt-injection filter | Edit text |
 | `RATE_LIMITED` | 429 | Per-user hourly limit reached (`Retry-After` header) | After header |
 | `IMAGE_NOT_FOUND` | 404 | Nothing at `storagePath` in `plant-images` | Re-upload |
-| `INVALID_IMAGE` | 400 | The stored file's bytes are not a JPEG, PNG or WebP image, or it is over 10 MB. The declared `mimeType` is not trusted | Choose another photo |
+| `INVALID_IMAGE` | 400 | The stored file's bytes are not a JPEG, PNG or WebP image, or it is over 10 MB | Choose another photo |
 | `PLANT_NOT_FOUND` | 404 | `plantId` is missing, deleted, or belongs to someone else | No |
 | `SCAN_NOT_FOUND` | 404 | `scanId` missing, deleted, or owned by someone else | No |
 | `SCAN_PATH_MISMATCH` | 409 | `scanId` exists but belongs to a different image | No |
@@ -59,7 +59,7 @@ The app reads `code` through `src/services/functionErrors.ts` (`EdgeFunctionErro
 Request (`supabase/functions/_shared/schemas.ts` → `analyzePlantRequestSchema`):
 
 ```json
-{ "storagePath": "<uid>/<file>.jpg", "scanId": "uuid?", "plantId": "uuid?", "mimeType": "image/jpeg?", "userNotes": "string? (≤2000, trimmed to 500)", "cropType": "string? (≤60)", "locale": "en|te|hi?" }
+{ "storagePath": "<uid>/<file>.jpg", "scanId": "uuid?", "plantId": "uuid?", "userNotes": "string? (≤2000, trimmed to 500)", "cropType": "string? (≤60)", "locale": "en|te|hi?" }
 ```
 
 `locale` selects the language of the AI's reply; any other value is `400 INVALID_REQUEST`.
@@ -101,7 +101,7 @@ messages; clients can read them but cannot insert, update or delete `chat_messag
 | `OPENAI_VISION_MODEL`, `OPENAI_CHAT_MODEL` | Default `gpt-4o-mini` |
 | `GEMINI_VISION_MODEL`, `GEMINI_CHAT_MODEL` | Default `gemini-3.5-flash-lite` (model names change — check Google AI Studio) |
 | `AI_TIMEOUT_MS` | Provider timeout, default 45000 |
-| `RATE_LIMIT_ANALYZE_PLANT`, `RATE_LIMIT_AGRICULTURAL_ASSISTANT`, `RATE_LIMIT_DELETE_SCAN` | Per-hour limits (defaults 30 / 60 / 100) |
+| `RATE_LIMIT_ANALYZE_PLANT`, `RATE_LIMIT_AGRICULTURAL_ASSISTANT`, `RATE_LIMIT_DELETE_SCAN`, `RATE_LIMIT_DELETE_ACCOUNT` | Per-hour limits (defaults 30 / 60 / 100 / 3) |
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` are injected automatically by
 Supabase (cloud and `supabase functions serve`).

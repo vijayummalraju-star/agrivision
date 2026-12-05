@@ -138,7 +138,9 @@ export async function createSessionFromLink(url: string | null): Promise<AuthLin
 async function exchangeAuthLink(url: string): Promise<AuthLinkSessionKind | false> {
   const params = parseAuthLink(url);
   if (params.errorDescription) {
-    const redirectError = new Error(params.errorDescription) as Error & { code?: string };
+    // The UI shows only a translated message, so the server's reason goes to the dev console.
+    if (__DEV__) console.warn('Auth redirect error', params.errorCode, params.errorDescription);
+    const redirectError = new Error('errors.signInFailed') as Error & { code?: string };
     if (params.errorCode) redirectError.code = params.errorCode;
     throw redirectError;
   }

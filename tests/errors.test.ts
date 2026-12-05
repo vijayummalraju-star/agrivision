@@ -1,4 +1,4 @@
-import { AuthPKCECodeVerifierMissingError } from '@supabase/supabase-js';
+import { AuthApiError, AuthPKCECodeVerifierMissingError } from '@supabase/supabase-js';
 import en from '@/src/i18n/locales/en.json';
 import { EdgeFunctionError } from '@/src/services/functionErrors';
 import { ImageValidationError } from '@/src/services/imageRules';
@@ -45,6 +45,16 @@ const AUTH_CODES = [
   'session_expired',
   'refresh_token_not_found',
   'signup_disabled',
+  'email_provider_disabled',
+  'provider_disabled',
+  'oauth_provider_not_supported',
+  'user_banned',
+  'provider_email_needs_verification',
+  'email_address_not_authorized',
+  'unexpected_failure',
+  'request_timeout',
+  'hook_timeout',
+  'hook_timeout_after_retry',
 ];
 
 function isTranslated(key: string): boolean {
@@ -71,6 +81,34 @@ describe('errorMessageKey', () => {
     expect(errorMessageKey(new EdgeFunctionError('x', 'INVALID_IMAGE', 400))).toBe('errors.imageType');
     expect(errorMessageKey(new EdgeFunctionError('x', 'PLANT_NOT_FOUND', 404))).toBe('errors.plantNotFound');
     expect(errorMessageKey({ code: 'invalid_credentials' })).toBe('errors.invalidCredentials');
+  });
+
+  it('maps disabled providers, banned users and server failures from Supabase Auth', () => {
+    const auth = (code: string) => new AuthApiError('raw auth text', 400, code);
+    expect(errorMessageKey(auth('email_provider_disabled'), 'errors.signInFailed')).toBe(
+      'errors.signInMethodDisabled',
+    );
+    expect(errorMessageKey(auth('provider_disabled'))).toBe('errors.signInMethodDisabled');
+    expect(errorMessageKey(auth('user_banned'))).toBe('errors.accountBlocked');
+    expect(errorMessageKey(auth('unexpected_failure'))).toBe('errors.server');
+    // validation_failed also covers bad input, so it cannot safely mean "provider disabled".
+    expect(errorMessageKey(auth('validation_failed'), 'errors.signInFailed')).toBe('errors.signInFailed');
+  });
+
+  it('logs an unmapped auth error once in development, with emails masked', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const err = new AuthApiError('Email address "farmer@example.com" is invalid', 400, 'email_address_invalid');
+    expect(errorMessageKey(err, 'errors.signInFailed')).toBe('errors.signInFailed');
+    errorMessageKey(err);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'Unmapped auth error',
+      'email_address_invalid',
+      'Email address "<email>" is invalid',
+    );
+    errorMessageKey(new Error('duplicate key value'));
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 
   it('treats a function call without a reply as a network problem', () => {

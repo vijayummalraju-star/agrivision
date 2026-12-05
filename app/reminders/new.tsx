@@ -42,7 +42,8 @@ export default function NewReminderScreen() {
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const saveLock = useRef(false);
 
-  const when = nextOccurrence(Number(startDays), Number(hour));
+  // Daily and weekly phone triggers keep only the hour (and weekday), not a start date.
+  const when = nextOccurrence(recurrence === 'none' ? Number(startDays) : 0, Number(hour));
   const plant = plants.data?.find((item) => item.id === plantId);
   const plantOptions = (plants.data ?? []).map((item) => ({ value: item.id, label: item.name }));
 
@@ -131,12 +132,14 @@ export default function NewReminderScreen() {
         />
       ) : null}
 
-      <ChipGroup
-        label={t('reminders.startLabel')}
-        options={START_DAYS.map((value) => ({ value, label: t(`reminders.start.${value}`) }))}
-        value={startDays}
-        onChange={(value) => setStartDays(value ?? '1')}
-      />
+      {recurrence === 'none' ? (
+        <ChipGroup
+          label={t('reminders.startLabel')}
+          options={START_DAYS.map((value) => ({ value, label: t(`reminders.start.${value}`) }))}
+          value={startDays}
+          onChange={(value) => setStartDays(value ?? '1')}
+        />
+      ) : null}
       <ChipGroup
         label={t('reminders.timeLabel')}
         options={HOURS.map((value) => ({ value, label: t(`reminders.times.${value}`) }))}
