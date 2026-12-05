@@ -1,5 +1,6 @@
 import { supabase } from '@/src/services/supabase';
 import { cancelReminder, scheduleLocalReminder } from '@/src/services/notifications';
+import { useAuthStore } from '@/src/store/authStore';
 import type { Reminder, ReminderRecurrence } from '@/src/types/database';
 
 export type ReminderKind = 'inspect' | 'water' | 'rescan' | 'care';
@@ -37,33 +38,49 @@ export async function listReminders(userId: string): Promise<Reminder[]> {
  * Throws 'errors.notificationsDenied' when notifications are not allowed.
  */
 export async function createReminder(userId: string, input: ReminderInput): Promise<Reminder> {
-  const notificationId = await scheduleLocalReminder({
-    title: input.title,
-    body: input.body,
-    when: input.when,
-    recurrence: input.recurrence,
+  let current = useAuthStore.getState().user?.id === userId;
+  const unsubscribe = useAuthStore.subscribe((state) => {
+    current = current && state.user?.id === userId;
   });
-  if (!notificationId) throw new Error('errors.notificationsDenied');
+  const ensureCurrentAccount = () => {
+    if (!current) throw new Error('errors.sessionExpired');
+  };
+  let notificationId: string | null = null;
 
-  const { data, error } = await supabase
-    .from('reminders')
-    .insert({
-      user_id: userId,
-      plant_id: input.plantId ?? null,
+  try {
+    ensureCurrentAccount();
+    notificationId = await scheduleLocalReminder({
+      ownerId: userId,
       title: input.title,
       body: input.body,
-      due_at: input.when.toISOString(),
+      when: input.when,
       recurrence: input.recurrence,
-      notification_id: notificationId,
-    })
-    .select('*')
-    .single();
+    }, ensureCurrentAccount);
+    ensureCurrentAccount();
+    if (!notificationId) throw new Error('errors.notificationsDenied');
 
-  if (error) {
-    await cancelReminder(notificationId);
+    const { data, error } = await supabase
+      .from('reminders')
+      .insert({
+        user_id: userId,
+        plant_id: input.plantId ?? null,
+        title: input.title,
+        body: input.body,
+        due_at: input.when.toISOString(),
+        recurrence: input.recurrence,
+        notification_id: notificationId,
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    ensureCurrentAccount();
+    return data;
+  } catch (error) {
+    if (notificationId) await cancelReminder(notificationId);
     throw error;
+  } finally {
+    unsubscribe();
   }
-  return data;
 }
 
 export async function deleteReminder(reminder: Reminder): Promise<void> {
