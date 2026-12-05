@@ -13,6 +13,7 @@ export class ScanCancelledError extends Error {
 /** Server error codes (docs/edge-functions.md) mapped to translated messages. */
 const CODE_KEYS: Record<string, string> = {
   UNAUTHORIZED: 'errors.sessionExpired',
+  CONSENT_REQUIRED: 'errors.aiConsentRequired',
   FORBIDDEN_PATH: 'errors.notAllowed',
   RATE_LIMITED: 'errors.rateLimited',
   INVALID_REQUEST: 'errors.invalidRequest',

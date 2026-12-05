@@ -114,6 +114,8 @@ To return to demo mode, delete or rename `.env.local`.
      it then. Remove `exp://` entries before a public release.
 
    The app uses **PKCE-only** auth links (`flowType: 'pkce'`): Supabase sends a single-use `?code=...` back to `/login` (email confirmation) or `/reset-password` (password reset), which must be opened on the same device where the email was requested (raw `access_token` / `token_hash` links are ignored). Also enable email confirmations and set minimum password length to `8` under **Authentication → Providers → Email**, and remove `storage` from **Settings → API → Exposed schemas** so only `public` and `graphql_public` are exposed.
+
+   Before rolling out the Android build, enable **Require current password when changing password** in the hosted Supabase Auth settings and verify ordinary password change and verified recovery with test accounts. The local `require_current_password` setting is not applied to a hosted project by this repository. Apply the consent storage policy migration and deploy the updated `analyze-plant` function; verify a consented scan works and a scan without current consent stays blocked. Installed clients that have only a historical device-local grant must reconnect and explicitly grant consent to send again.
 6. Dashboard → **Project Settings → API Keys**: copy the Project URL and the **anon / publishable** key into `.env`:
    ```env
    EXPO_PUBLIC_DEMO_MODE=false

@@ -39,6 +39,16 @@ export function createSupabaseScanStore(getAdmin: () => SupabaseClient): ScanSto
   };
 
   return {
+    async hasAiConsent(userId) {
+      const { data, error } = await admin
+        .from("profiles")
+        .select("ai_consent_at")
+        .eq("id", userId)
+        .maybeSingle();
+      check(error, "hasAiConsent");
+      return typeof data?.ai_consent_at === "string" && data.ai_consent_at.length > 0;
+    },
+
     async downloadImage(path) {
       const { data, error } = await admin.storage.from(BUCKET).download(path);
       if (error || !data) return null;

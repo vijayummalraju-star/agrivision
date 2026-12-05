@@ -84,7 +84,6 @@ describe('account screens', () => {
       notificationsEnabled: true,
       locale: null,
       themePreference: 'system',
-      aiConsent: {},
     });
     jest.clearAllMocks();
   });

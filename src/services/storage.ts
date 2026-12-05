@@ -9,9 +9,14 @@ export function buildStoragePath(userId: string, fileName: string): string {
   return `${userId}/${unique}_${safeName}`;
 }
 
-export async function uploadPlantImage(userId: string, image: PreparedImage): Promise<string> {
+export async function uploadPlantImage(
+  userId: string,
+  image: PreparedImage,
+  beforeUpload?: () => void,
+): Promise<string> {
   const storagePath = buildStoragePath(userId, 'scan.jpg');
   const bytes = await readImageBytes(image.uri);
+  beforeUpload?.();
 
   const { error } = await supabase.storage
     .from(APP_CONFIG.storageBucket)
