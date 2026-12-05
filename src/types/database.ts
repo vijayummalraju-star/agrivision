@@ -41,6 +41,11 @@ export type Scan = {
   updated_at: string;
 };
 
+export type ScanSummary = Pick<
+  Scan,
+  'id' | 'plant_name' | 'crop_type' | 'created_at' | 'status' | 'assessment_status' | 'summary'
+>;
+
 export type ScanResultRow = {
   id: string;
   scan_id: string;

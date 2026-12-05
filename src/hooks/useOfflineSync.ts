@@ -62,7 +62,7 @@ export function useOfflineSync(enabled = true) {
       try {
         const queue = await getOfflineQueue(userId);
         const finish = async (itemId: string, localUri: string) => {
-          await removeOfflineItem(itemId);
+          await removeOfflineItem(itemId, userId);
           deleteLocalImage(localUri);
         };
         const hold = async (itemId: string, error: unknown) => {
@@ -95,7 +95,7 @@ export function useOfflineSync(enabled = true) {
           if (item.syncError) continue;
 
           if (!localImageExists(item.localUri)) {
-            await removeOfflineItem(item.id);
+            await removeOfflineItem(item.id, userId);
             continue;
           }
           try {
@@ -105,6 +105,7 @@ export function useOfflineSync(enabled = true) {
           } catch (error) {
             const decision = classifyOfflineScanError(error, Boolean(item.plantId));
             if (decision === 'retry-without-plant') {
+              if (useAuthStore.getState().user?.id !== userId) break;
               try {
                 await send(item, undefined);
                 uploaded += 1;

@@ -246,7 +246,8 @@ describe('scan flow', () => {
   });
 
   it('starts analysis once when Analyse is pressed twice', async () => {
-    useAuthStore.getState().setProfile({ ai_consent_at: '2020-01-01T00:00:00.000Z' } as Profile);
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
+    useAuthStore.getState().setProfile({ id: 'user-1', ai_consent_at: '2020-01-01T00:00:00.000Z' } as Profile);
     useScanSessionStore.getState().setPending({ uri: 'file://leaf.jpg', width: 1000, height: 2000 });
 
     await render(<PreviewScreen />);
@@ -261,7 +262,8 @@ describe('scan flow', () => {
   });
 
   it('lets Analyse be pressed again after returning from the analysis screen', async () => {
-    useAuthStore.getState().setProfile({ ai_consent_at: '2020-01-01T00:00:00.000Z' } as Profile);
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
+    useAuthStore.getState().setProfile({ id: 'user-1', ai_consent_at: '2020-01-01T00:00:00.000Z' } as Profile);
     useScanSessionStore.getState().setPending({ uri: 'file://leaf.jpg', width: 1000, height: 2000 });
 
     await render(<PreviewScreen />);
@@ -282,6 +284,7 @@ describe('scan flow', () => {
   });
 
   it('keeps history search above waiting drafts', async () => {
+    useAuthStore.getState().setSession({ user: { id: 'user-1' } } as never);
     useOfflineStore.setState({
       queue: [
         {
