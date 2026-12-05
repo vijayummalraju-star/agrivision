@@ -12,7 +12,7 @@ import type { Reminder } from '@/src/types/database';
 export const reminderKeys = {
   all: ['reminders'] as const,
   list: (userId: string | undefined) => ['reminders', 'list', userId] as const,
-  scheduled: ['reminders', 'scheduled'] as const,
+  scheduled: (userId: string | undefined) => ['reminders', 'scheduled', userId] as const,
   permission: ['reminders', 'permission'] as const,
 };
 
@@ -27,9 +27,11 @@ export function useReminders() {
 
 /** Ids of the notifications that are really scheduled on this device. */
 export function useScheduledReminderIds() {
+  const userId = useAuthStore((s) => s.user?.id);
   return useQuery({
-    queryKey: reminderKeys.scheduled,
-    queryFn: getScheduledReminderIds,
+    queryKey: reminderKeys.scheduled(userId),
+    enabled: Boolean(userId),
+    queryFn: () => getScheduledReminderIds(userId!),
     staleTime: 0,
     networkMode: 'always',
   });

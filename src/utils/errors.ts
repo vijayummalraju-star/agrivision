@@ -68,13 +68,13 @@ const AUTH_CODE_KEYS: Record<string, string> = {
 
 const loggedAuthCodes = new Set<string>();
 
-/** Development builds only: shows the cause of an unmapped Auth error in Metro, with emails masked. */
+/** Development builds only: shows the cause of an unmapped Auth error in Metro, using only its error code. */
 function logUnmappedAuthError(error: unknown): void {
   if (!__DEV__ || !isAuthError(error)) return;
-  const code = error.code ?? error.name;
+  const code = (error.code ?? error.name).slice(0, 64);
   if (loggedAuthCodes.has(code)) return;
   loggedAuthCodes.add(code);
-  console.warn('Unmapped auth error', code, error.message.replace(/[^\s"]+@[^\s"]+/g, '<email>'));
+  console.warn('Unmapped auth error', code);
 }
 
 function isPkceVerifierMissing(error: unknown): boolean {
