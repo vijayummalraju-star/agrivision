@@ -16,7 +16,12 @@
     "test:db": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.db.config.js",
     "test:edge": "npx --yes deno@2 test --no-prompt --allow-env --allow-read --config supabase/functions/tests/deno.json supabase/functions/tests",
     "typecheck:edge": "npx --yes deno@2 check --config supabase/functions/tests/deno.json supabase/functions/analyze-plant/index.ts supabase/functions/agricultural-assistant/index.ts supabase/functions/delete-scan/index.ts supabase/functions/delete-account/index.ts supabase/functions/tests",
-    "test:integration": "node scripts/run-integration-tests.mjs"
+    "test:integration": "node scripts/run-integration-tests.mjs",
+    "security": "npm run security:semgrep && npm run security:opengrep && npm run security:trivy && npm audit --audit-level=high",
+    "security:semgrep": "semgrep scan --config p/default --config p/typescript --config p/react --config p/secrets --metrics=off --error .",
+    "security:opengrep": "opengrep scan --config auto --taint-intrafile --enable-interfile --error .",
+    "security:trivy": "trivy fs --config trivy.yaml --severity HIGH,CRITICAL --exit-code 1 .",
+    "security:sonar": "jest --silent --coverage --coverageReporters=lcov && sonar-scanner -Dsonar.qualitygate.wait=true"
   },
   "jest": {
     "preset": "jest-expo",
@@ -50,7 +55,6 @@
     "expo-constants": "~58.0.16",
     "expo-file-system": "~58.0.14",
     "expo-font": "~58.0.12",
-    "expo-haptics": "~58.0.8",
     "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",

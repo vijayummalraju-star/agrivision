@@ -1,7 +1,6 @@
 import type { SupabaseClient, User } from "npm:@supabase/supabase-js@2.119.0";
 import { getAnonClient } from "./supabase.ts";
 import { AuthError } from "./errors.ts";
-import { isPathOwnedByUser } from "./paths.ts";
 
 export { AuthError };
 
@@ -22,13 +21,4 @@ export async function requireUser(req: Request): Promise<{
   }
 
   return { user: data.user, authHeader, client };
-}
-
-export function assertPathOwnedByUser(
-  storagePath: string,
-  userId: string,
-): void {
-  if (!isPathOwnedByUser(storagePath, userId)) {
-    throw new AuthError("Storage path does not belong to user", 403);
-  }
 }

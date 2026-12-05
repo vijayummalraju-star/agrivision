@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, type ComponentRef, type Ref } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TextInput as RNTextInput, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { TextInput } from '@/src/components/ui/TextInput';
+import { FormTextInput } from '@/src/components/ui/FormTextInput';
 import { Button } from '@/src/components/ui/Button';
-import { useFieldError } from '@/src/hooks/useTranslatedErrors';
 import { spacing } from '@/src/theme';
 import { loginSchema, type LoginInput } from '@/src/schemas/auth';
 
@@ -31,13 +30,12 @@ export function AuthForm({
   ref,
 }: Props) {
   const { t } = useTranslation();
-  const fieldError = useFieldError();
   const emailRef = useRef<ComponentRef<typeof RNTextInput>>(null);
   const passwordRef = useRef<ComponentRef<typeof RNTextInput>>(null);
   const {
     control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: defaultEmail, password: '' },
@@ -53,47 +51,31 @@ export function AuthForm({
 
   return (
     <View style={styles.form}>
-      <Controller
+      <FormTextInput
         control={control}
         name="email"
-        render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput
-            ref={emailRef}
-            label={t('auth.email')}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            textContentType="emailAddress"
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => passwordRef.current?.focus()}
-            onBlur={onBlur}
-            onChangeText={onChange}
-            value={value}
-            error={fieldError(errors.email)}
-          />
-        )}
+        ref={emailRef}
+        label={t('auth.email')}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
+        returnKeyType="next"
+        blurOnSubmit={false}
+        onSubmitEditing={() => passwordRef.current?.focus()}
       />
-      <Controller
+      <FormTextInput
         control={control}
         name="password"
-        render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput
-            ref={passwordRef}
-            label={t('auth.password')}
-            secureTextEntry
-            autoCapitalize="none"
-            autoComplete="current-password"
-            textContentType="password"
-            returnKeyType="go"
-            onBlur={onBlur}
-            onChangeText={onChange}
-            onSubmitEditing={submit}
-            value={value}
-            error={fieldError(errors.password)}
-          />
-        )}
+        ref={passwordRef}
+        label={t('auth.password')}
+        secureTextEntry
+        autoCapitalize="none"
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={submit}
       />
       {hideSubmit ? null : (
         <Button title={submitLabel} onPress={submit} loading={isSubmitting} fullWidth />

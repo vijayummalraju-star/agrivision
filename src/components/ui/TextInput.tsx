@@ -95,13 +95,6 @@ export function TextInput({
   );
 }
 
-type PasswordFieldProps = Omit<Props, 'secureTextEntry' | 'passwordToggle'>;
-
-/** Secure field with a show/hide control. Forwards a ref for focus moves. */
-export function PasswordField(props: PasswordFieldProps) {
-  return <TextInput {...props} secureTextEntry />;
-}
-
 const styles = StyleSheet.create({
   wrap: { gap: spacing.xs },
   field: { position: 'relative' },

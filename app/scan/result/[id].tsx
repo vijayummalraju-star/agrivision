@@ -183,11 +183,7 @@ export default function ScanResultScreen() {
         {failed ? (
           <Button
             title={t('result.retry')}
-            onPress={() =>
-              retry.mutate(scanRow, {
-                onSuccess: (result) => useScanSessionStore.getState().setLastResult(result),
-              })
-            }
+            onPress={() => retry.mutate(scanRow)}
             loading={retry.isPending}
             fullWidth
           />

@@ -144,6 +144,8 @@
     "emailRateLimited": "Too many emails were requested. Please wait a few minutes.",
     "codeExpired": "This link or code has expired. Ask for a new email.",
     "signupDisabled": "New accounts cannot be created at the moment.",
+    "signInMethodDisabled": "This sign-in method is turned off. Try another way or contact support.",
+    "accountBlocked": "This account cannot sign in right now. Contact support.",
     "scanCancelled": "The scan was cancelled.",
     "offlineQueueFull": "Too many photos are waiting to be sent. Connect to the internet or discard some.",
     "notificationsDenied": "Notifications are turned off for this app."
