@@ -12,7 +12,8 @@ export function showAlert(
   options?: AlertOptions,
 ): void {
   if (Platform.OS !== 'web') {
-    Alert.alert(title, message, buttons, options);
+    if (options) Alert.alert(title, message, buttons, options);
+    else Alert.alert(title, message, buttons);
     return;
   }
 
