@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
 import { openScanTab } from '@/src/components/scan/openScanTab';
@@ -28,6 +28,7 @@ import { spacing } from '@/src/theme';
 import type { Scan } from '@/src/types/database';
 import { errorMessageKey } from '@/src/utils/errors';
 import { formatDateTime } from '@/src/utils/format';
+import { showAlert } from '@/src/utils/alert';
 
 const FILTERS: ScanFilter[] = ['all', 'healthy', 'possible_issue', 'uncertain', 'not_a_plant', 'failed'];
 
@@ -61,7 +62,7 @@ export default function HistoryTab() {
   const confirmDelete = (scan: Scan) => {
     if (confirming.current || remove.isPending) return;
     confirming.current = true;
-    Alert.alert(t('history.deleteTitle'), t('history.deleteBody'), [
+    showAlert(t('history.deleteTitle'), t('history.deleteBody'), [
       { text: t('common.cancel'), style: 'cancel', onPress: () => { confirming.current = false; } },
       {
         text: t('common.delete'),
@@ -81,7 +82,7 @@ export default function HistoryTab() {
   const confirmDiscardDraft = (draft: OfflineQueueItem) => {
     if (confirming.current || syncing) return;
     confirming.current = true;
-    Alert.alert(t('history.discardDraftTitle'), t('history.discardDraftBody'), [
+    showAlert(t('history.discardDraftTitle'), t('history.discardDraftBody'), [
       { text: t('common.cancel'), style: 'cancel', onPress: () => { confirming.current = false; } },
       {
         text: t('history.discardDraft'),

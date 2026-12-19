@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { openSettings } from 'expo-linking';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +23,7 @@ import { cancelAllReminders, ensureNotificationPermissions } from '@/src/service
 import { useSettingsStore, type ThemePreference } from '@/src/store/settingsStore';
 import { spacing } from '@/src/theme';
 import { errorMessageKey } from '@/src/utils/errors';
+import { showAlert } from '@/src/utils/alert';
 
 const THEMES: ThemePreference[] = ['system', 'light', 'dark'];
 
@@ -88,13 +89,13 @@ export default function SettingsScreen() {
   };
 
   const confirmDeleteAccount = () => {
-    Alert.alert(t('settings.deleteAccount'), t('settings.deleteAccountConfirm'), [
+    showAlert(t('settings.deleteAccount'), t('settings.deleteAccountConfirm'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.continue'),
         style: 'destructive',
         onPress: () => {
-          Alert.alert(t('settings.deleteAccountFinalTitle'), t('settings.deleteAccountFinalBody'), [
+          showAlert(t('settings.deleteAccountFinalTitle'), t('settings.deleteAccountFinalBody'), [
             { text: t('common.cancel'), style: 'cancel' },
             { text: t('settings.deleteAccount'), style: 'destructive', onPress: () => void runDelete() },
           ]);
