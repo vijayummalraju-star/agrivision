@@ -449,6 +449,7 @@
   "reminders": {
     "add": "Add reminder",
     "save": "Save reminder",
+    "channelName": "Plant reminders",
     "localNote": "Reminders ring only on this phone. They do not move to another phone and are removed when you sign out.",
     "emptyTitle": "No reminders yet",
     "emptyBody": "Add a reminder to inspect, water or re-scan a plant.",
