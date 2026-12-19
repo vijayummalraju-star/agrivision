@@ -1,13 +1,18 @@
-import { Alert, Platform, type AlertButton } from 'react-native';
+import { Alert, Platform, type AlertButton, type AlertOptions } from 'react-native';
 
 /**
  * Drop-in for `Alert.alert` that also works on web, where React Native's
  * `Alert.alert` is a no-op. On web the first non-cancel button is treated as
  * the "OK" action of `window.confirm`; cancelling runs the cancel button.
  */
-export function showAlert(title: string, message?: string, buttons?: AlertButton[]): void {
+export function showAlert(
+  title: string,
+  message?: string,
+  buttons?: AlertButton[],
+  options?: AlertOptions,
+): void {
   if (Platform.OS !== 'web') {
-    Alert.alert(title, message, buttons);
+    Alert.alert(title, message, buttons, options);
     return;
   }
 
