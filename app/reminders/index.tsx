@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { openSettings } from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/ui/Button';
@@ -30,6 +30,7 @@ import { spacing } from '@/src/theme';
 import type { Reminder } from '@/src/types/database';
 import { errorMessageKey } from '@/src/utils/errors';
 import { formatDateTime, formatTime } from '@/src/utils/format';
+import { showAlert } from '@/src/utils/alert';
 
 export default function RemindersScreen() {
   const { t } = useTranslation();
@@ -81,7 +82,7 @@ export default function RemindersScreen() {
   };
 
   const confirmDelete = (reminder: Reminder) => {
-    Alert.alert(t('reminders.deleteTitle'), t('reminders.deleteBody'), [
+    showAlert(t('reminders.deleteTitle'), t('reminders.deleteBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
