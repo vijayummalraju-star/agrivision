@@ -8,6 +8,8 @@ export function stackHeaderOptions(colors: ThemeColors, backLabel: string): Nati
     headerShadowVisible: false,
     headerTintColor: colors.primary,
     headerTitleStyle: { color: colors.text },
+    // The native header has no font-scale cap; a huge system font would crowd the title.
+    headerTitleAllowFontScaling: false,
     headerBackTitle: backLabel,
     // Chevron only, so a long translated back label cannot cover the title.
     headerBackButtonDisplayMode: 'minimal',
