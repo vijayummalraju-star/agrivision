@@ -63,6 +63,12 @@ export function useOfflineSync(enabled = true) {
     const sync = async () => {
       running.current = true;
       let retryLater = false;
+      let retryDelay: number = APP_CONFIG.offlineRetryMs;
+      const noteDailyLimit = (error: unknown) => {
+        if (error instanceof EdgeFunctionError && error.code === 'DAILY_LIMIT_REACHED') {
+          retryDelay = APP_CONFIG.offlineDailyLimitRetryMs;
+        }
+      };
       const abort = new AbortController();
       worker.current = abort;
       const isCurrent = () => !abort.signal.aborted && isCurrentScanOwner(owner) && hasScanConsent(userId);
@@ -141,6 +147,7 @@ export function useOfflineSync(enabled = true) {
                 } else if (second === 'stop-retrying') {
                   await hold(item.id, again);
                 } else {
+                  noteDailyLimit(again);
                   retryLater = true;
                   break;
                 }
@@ -160,6 +167,7 @@ export function useOfflineSync(enabled = true) {
             }
             // Network, rate limit, or a temporary server problem: try again later.
             // Stop this pass so the rest of the queue is not sent into the same failure.
+            noteDailyLimit(error);
             retryLater = true;
             break;
           }
@@ -185,7 +193,7 @@ export function useOfflineSync(enabled = true) {
           retryTimer = setTimeout(() => {
             retryTimer = null;
             if (mounted.current) setRetryNonce((nonce) => nonce + 1);
-          }, APP_CONFIG.offlineRetryMs);
+          }, retryDelay);
         }
       }
     };

@@ -30,7 +30,8 @@
     "privacy": "Privacy policy",
     "terms": "Terms of use",
     "about": "About",
-    "notFound": "Not found"
+    "notFound": "Not found",
+    "reminderEdit": "Edit reminder"
   },
   "common": {
     "back": "Back",
@@ -149,7 +150,9 @@
     "accountBlocked": "This account cannot sign in right now. Contact support.",
     "scanCancelled": "The scan was cancelled.",
     "offlineQueueFull": "Too many photos are waiting to be sent. Connect to the internet or discard some.",
-    "notificationsDenied": "Notifications are turned off for this app."
+    "notificationsDenied": "Notifications are turned off for this app.",
+    "translationFailed": "The result could not be translated. Please try again.",
+    "dailyLimit": "Today’s limit has been reached. Please try again tomorrow."
   },
   "validation": {
     "email": "Enter a valid email address.",
@@ -352,7 +355,6 @@
   },
   "diseases": {
     "offlineCopy": "Showing the copy saved on this phone on {{date}}.",
-    "englishOnly": "Library entries are currently available in English only.",
     "searchLabel": "Search the library",
     "searchPlaceholder": "Search by name or symptom",
     "cropFilter": "Crop",
@@ -366,7 +368,8 @@
     "management": "Management without chemicals",
     "chemical": "Chemical control",
     "chemicalCaution": "This is general information, not a recommendation. Rules and approved products differ by region. Ask a local agricultural officer and always follow the product label.",
-    "sources": "Sources to consult"
+    "sources": "Sources to consult",
+    "translationNote": "Library text in Telugu and Hindi is a translation. Confirm important steps with a local agricultural officer."
   },
   "result": {
     "listen": "Listen to scan result",
@@ -406,7 +409,11 @@
     "pendingTitle": "Scan in progress",
     "retry": "Analyse again",
     "share": "Share summary",
-    "delete": "Delete this scan"
+    "delete": "Delete this scan",
+    "languageLabel": "Read this result in",
+    "translating": "Translating the result…",
+    "translatedNote": "This is an AI translation. If something is unclear, check the original language.",
+    "stale": "This scan stopped before it finished. You can analyse the photo again."
   },
   "share": {
     "heading": "Plant scan summary",
@@ -444,12 +451,13 @@
     "assistant": "Assistant",
     "inputLabel": "Your question",
     "placeholder": "Type your question",
-    "send": "Send"
+    "send": "Send",
+    "voiceTip": "Tip: to speak instead of typing, tap the microphone on your keyboard."
   },
   "reminders": {
     "add": "Add reminder",
     "save": "Save reminder",
-    "localNote": "Reminders ring only on this phone. They do not move to another phone and are removed when you sign out.",
+    "localNote": "Reminders ring on phones where you are signed in. They stop when you sign out and come back when you sign in again.",
     "emptyTitle": "No reminders yet",
     "emptyBody": "Add a reminder to inspect, water or re-scan a plant.",
     "deleteLabel": "Delete reminder: {{title}}",
@@ -462,7 +470,7 @@
     "everyWeekAt": "Every {{day}} at {{time}}",
     "firstAt": "First reminder: {{when}}",
     "forPlant": "Plant: {{name}}",
-    "notOnDevice": "Not active on this phone. Delete it and add it again to be reminded here.",
+    "notOnDevice": "Not active on this phone yet. Allow notifications and open the app while online.",
     "past": "This reminder has passed.",
     "kindLabel": "Remind me to",
     "kinds": {
@@ -501,7 +509,10 @@
       "none": "Once",
       "daily": "Every day",
       "weekly": "Every week"
-    }
+    },
+    "editLabel": "Edit reminder: {{title}}",
+    "doneLabel": "Mark as done: {{title}}",
+    "notFound": "This reminder was not found. It may have been deleted."
   },
   "profile": {
     "version": "Version {{version}}",
@@ -555,7 +566,12 @@
     "deleteAccount": "Delete account",
     "deleteAccountConfirm": "This permanently deletes your account, plants, scans, photos, conversations and reminders. This cannot be undone.",
     "deleteAccountFinalTitle": "Delete this account permanently?",
-    "deleteAccountFinalBody": "This is the last step. Your account and everything in it will be removed, and you will be signed out."
+    "deleteAccountFinalBody": "This is the last step. Your account and everything in it will be removed, and you will be signed out.",
+    "aiConsent": "AI photo analysis",
+    "aiConsentOn": "You agreed that plant photos can be sent to an AI service. You can withdraw this at any time.",
+    "aiConsentOff": "You have not agreed to AI photo analysis. You will be asked before your next scan.",
+    "withdrawConsent": "Withdraw agreement",
+    "withdrawConsentBody": "New photos will not be sent for analysis until you agree again. Earlier results stay in your history."
   },
   "notFound": {
     "title": "Page not found",
@@ -566,9 +582,9 @@
     "privacy": {
       "intro": "This policy explains what AgriVision AI does with your information. It is a draft and will be reviewed before public release.",
       "s1Title": "What we collect",
-      "s1Body": "Your email address and the name you give. The plants you add. The plant photos you scan, your notes about them and the assessment results. Your questions to the plant assistant and its answers. Reminders and feedback you create.",
+      "s1Body": "Your email address and the name you give. The plants you add. The plant photos you scan, your notes about them and the assessment results. Your questions to the plant assistant and its answers. Reminders and feedback you create. If the app fails, a short error report with the error type, the screen, the app version and the phone system.",
       "s2Title": "How photos and questions are analysed",
-      "s2Body": "When you scan a plant or ask the assistant, your photo, notes or question are sent to our server and then to a third-party AI service (OpenAI or Google Gemini) that produces the answer. Do not include people, faces or personal documents in photos or messages.",
+      "s2Body": "When you scan a plant or ask the assistant, your photo, notes or question are sent to our server and then to a third-party AI service (OpenAI or Google Gemini) that produces the answer. Do not include people, faces or personal documents in photos or messages. When you translate a scan result, its text is sent to the same service. You can withdraw your agreement to photo analysis in Settings.",
       "s3Title": "Where information is kept",
       "s3Body": "Account information, photos and results are stored with our hosting provider, Supabase. Photos are kept in private storage that only your account can open. On your phone the app keeps your sign-in, your settings, photos waiting to be sent and a saved copy of some information for offline use.",
       "s4Title": "What we do not do",

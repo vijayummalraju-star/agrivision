@@ -16,6 +16,7 @@ import {
 import { getSignedImageUrl } from '@/src/services/storage';
 import { useAuthStore } from '@/src/store/authStore';
 import type { Scan } from '@/src/types/database';
+import { isScanRunning } from '@/src/utils/scanStatus';
 
 export const scanKeys = {
   all: ['scans'] as const,
@@ -79,19 +80,26 @@ export function useScanCount() {
   });
 }
 
+/** How often an unfinished scan is checked while its screen is open. */
+const POLL_MS = 5000;
+
 export function useScan(scanId?: string) {
   return useQuery({
     queryKey: scanKeys.detail(scanId),
     queryFn: () => getScan(scanId!),
     enabled: Boolean(scanId),
+    refetchInterval: ({ state }) =>
+      state.data?.status !== 'completed' && isScanRunning(state.data, Date.now()) ? POLL_MS : false,
   });
 }
 
-export function useScanResult(scanId?: string) {
+/** `running` keeps checking until the result of an unfinished scan is saved. */
+export function useScanResult(scanId?: string, running = false) {
   return useQuery({
     queryKey: scanKeys.result(scanId),
     queryFn: () => getScanResult(scanId!),
     enabled: Boolean(scanId),
+    refetchInterval: ({ state }) => (running && !state.data ? POLL_MS : false),
   });
 }
 

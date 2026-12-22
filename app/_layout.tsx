@@ -13,7 +13,9 @@ import { useAuthLink } from '@/src/hooks/useAuthLink';
 import { useLocale } from '@/src/hooks/useLocale';
 import { useNetwork } from '@/src/hooks/useNetwork';
 import { useOfflineSync } from '@/src/hooks/useOfflineSync';
+import { useReminderRestore } from '@/src/hooks/useReminderRestore';
 import { useTheme } from '@/src/hooks/useTheme';
+import { installErrorReporting, setErrorScreen } from '@/src/services/errorReporting';
 import { queryClient } from '@/src/services/queryClient';
 import { useAuthStore } from '@/src/store/authStore';
 import { useSettingsStore } from '@/src/store/settingsStore';
@@ -24,6 +26,7 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 }
 
 void SplashScreen.preventAutoHideAsync();
+installErrorReporting();
 
 /**
  * Keeps signed-out users on the auth screens and signed-in users out of them.
@@ -86,11 +89,17 @@ function RootNavigator() {
   const signedIn = useAuthStore((s) => Boolean(s.session));
   const settingsReady = useSettingsReady();
   const ready = initialized && settingsReady;
+  const screenName = (useSegments() as string[]).join('/');
 
   useAuthBootstrap();
   useAuthLink();
   useAuthGuard(ready);
   useOfflineSync(signedIn);
+  useReminderRestore(ready);
+
+  useEffect(() => {
+    setErrorScreen(screenName);
+  }, [screenName]);
 
   useEffect(() => {
     setAppLanguage(locale);
@@ -149,6 +158,7 @@ function RootNavigator() {
         <Stack.Screen name="assistant/[id]" dangerouslySingular options={{ title: t('titles.chat') }} />
         <Stack.Screen name="reminders/index" dangerouslySingular options={{ title: t('titles.reminders') }} />
         <Stack.Screen name="reminders/new" dangerouslySingular options={{ title: t('titles.reminderNew') }} />
+        <Stack.Screen name="reminders/edit/[id]" dangerouslySingular options={{ title: t('titles.reminderEdit') }} />
         <Stack.Screen name="settings/index" dangerouslySingular options={{ title: t('titles.settings') }} />
         <Stack.Screen name="settings/edit-profile" dangerouslySingular options={{ title: t('titles.editProfile') }} />
         <Stack.Screen name="settings/change-password" dangerouslySingular options={{ title: t('titles.changePassword') }} />

@@ -1,5 +1,7 @@
 import { supabase } from '@/src/services/supabase';
 import { cacheKeys, withOfflineFallback } from '@/src/services/cache';
+import { localizeDisease } from '@/src/i18n/diseaseText';
+import type { LocaleCode } from '@/src/store/settingsStore';
 import type { Disease, DiseaseSource } from '@/src/types/database';
 
 export type DiseaseLibrary = { diseases: Disease[]; fromCache: boolean; savedAt: string | null };
@@ -25,7 +27,7 @@ export async function loadDiseaseLibrary(): Promise<DiseaseLibrary> {
 
 export function filterDiseases(
   diseases: Disease[],
-  options: { search?: string; crop?: string | null; category?: string | null },
+  options: { search?: string; crop?: string | null; category?: string | null; locale?: LocaleCode },
 ): Disease[] {
   const term = options.search?.trim().toLowerCase() ?? '';
   const crop = options.crop?.toLowerCase() ?? null;
@@ -34,7 +36,11 @@ export function filterDiseases(
     if (options.category && disease.category !== options.category) return false;
     if (crop && !disease.crops_affected.some((c) => c.toLowerCase() === crop)) return false;
     if (!term) return true;
+    // English names keep working when the app is in another language.
+    const local = localizeDisease(disease, options.locale ?? 'en');
     return (
+      local.common_name.toLowerCase().includes(term) ||
+      local.symptoms.toLowerCase().includes(term) ||
       disease.common_name.toLowerCase().includes(term) ||
       (disease.scientific_name ?? '').toLowerCase().includes(term) ||
       disease.symptoms.toLowerCase().includes(term) ||
