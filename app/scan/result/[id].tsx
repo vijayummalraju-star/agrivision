@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, Platform, Share, StyleSheet, View } from 'react-native';
+import { Platform, Share, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -36,6 +36,7 @@ import type { AnalyzePlantResponse } from '@/src/types/ai';
 import { errorMessageKey } from '@/src/utils/errors';
 import { formatDateTime } from '@/src/utils/format';
 import { isScanRunning } from '@/src/utils/scanStatus';
+import { showAlert } from '@/src/utils/alert';
 
 function scanAnother() {
   openScanTab();
@@ -77,7 +78,7 @@ export default function ScanResultScreen() {
   const confirmDelete = () => {
     if (!scanId || confirming.current || remove.isPending) return;
     confirming.current = true;
-    Alert.alert(t('history.deleteTitle'), t('history.deleteBody'), [
+    showAlert(t('history.deleteTitle'), t('history.deleteBody'), [
       { text: t('common.cancel'), style: 'cancel', onPress: () => { confirming.current = false; } },
       {
         text: t('common.delete'),

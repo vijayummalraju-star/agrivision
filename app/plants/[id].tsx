@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
 import { ScanCard } from '@/src/components/scan/ScanCard';
@@ -21,6 +21,7 @@ import { useScanHistory } from '@/src/hooks/useScans';
 import { spacing } from '@/src/theme';
 import { errorMessageKey } from '@/src/utils/errors';
 import { cropKeyFromValue, formatDate } from '@/src/utils/format';
+import { showAlert } from '@/src/utils/alert';
 
 export default function PlantDetailScreen() {
   const { t } = useTranslation();
@@ -57,7 +58,7 @@ export default function PlantDetailScreen() {
   const linkedScans = scans.data?.pages.flat() ?? [];
 
   const confirmDelete = () => {
-    Alert.alert(t('plants.deleteTitle'), t('plants.deleteBody'), [
+    showAlert(t('plants.deleteTitle'), t('plants.deleteBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
