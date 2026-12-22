@@ -55,7 +55,7 @@ export default function DiseasesScreen() {
       ) : null}
       {locale !== 'en' ? (
         <Text secondary variant="caption">
-          {t('diseases.englishOnly')}
+          {t('diseases.translationNote')}
         </Text>
       ) : null}
       <ChipGroup

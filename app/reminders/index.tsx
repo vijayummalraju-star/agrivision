@@ -19,12 +19,14 @@ import { useLocale } from '@/src/hooks/useLocale';
 import { useResponsiveWidth } from '@/src/hooks/useResponsiveWidth';
 import { usePlants } from '@/src/hooks/usePlants';
 import {
+  useCompleteReminder,
   useDeleteReminder,
   useNotificationPermission,
   useReminders,
   useScheduledReminderIds,
 } from '@/src/hooks/useReminders';
 import { useTheme } from '@/src/hooks/useTheme';
+import { isScheduledHere } from '@/src/services/reminders';
 import { useSettingsStore } from '@/src/store/settingsStore';
 import { spacing } from '@/src/theme';
 import type { Reminder } from '@/src/types/database';
@@ -42,6 +44,7 @@ export default function RemindersScreen() {
   const permission = useNotificationPermission();
   const plants = usePlants();
   const remove = useDeleteReminder();
+  const complete = useCompleteReminder();
   const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -75,7 +78,7 @@ export default function RemindersScreen() {
   /** Explains a reminder that will not ring on this phone, if that is the case. */
   const statusText = (reminder: Reminder) => {
     if (!scheduledIds) return null;
-    if (reminder.notification_id && scheduledIds.has(reminder.notification_id)) return null;
+    if (isScheduledHere(reminder, scheduledIds)) return null;
     const past = reminder.recurrence === 'none' && new Date(reminder.due_at).getTime() <= openedAt;
     return t(past ? 'reminders.past' : 'reminders.notOnDevice');
   };
@@ -180,6 +183,27 @@ export default function RemindersScreen() {
                   ) : null}
                   {status ? <Text variant="caption">{status}</Text> : null}
                 </View>
+                {item.recurrence === 'none' ? (
+                  <IconButton
+                    name="checkmark-circle-outline"
+                    color={colors.primary}
+                    label={t('reminders.doneLabel', { title: item.title })}
+                    disabled={complete.isPending || remove.isPending}
+                    onPress={() => {
+                      setErrorKey(null);
+                      complete.mutate(item, {
+                        onError: (error) => setErrorKey(errorMessageKey(error, 'errors.saveFailed')),
+                      });
+                    }}
+                  />
+                ) : null}
+                <IconButton
+                  name="create-outline"
+                  color={colors.primary}
+                  label={t('reminders.editLabel', { title: item.title })}
+                  disabled={!notificationsEnabled}
+                  onPress={() => pushOnce(`/reminders/edit/${item.id}`)}
+                />
                 <IconButton
                   name="trash-outline"
                   color={colors.error}

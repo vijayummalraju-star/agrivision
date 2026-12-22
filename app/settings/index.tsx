@@ -38,7 +38,7 @@ export default function SettingsScreen() {
   const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
   const setNotificationsEnabled = useSettingsStore((s) => s.setNotificationsEnabled);
 
-  const [busy, setBusy] = useState<'logout' | 'delete' | null>(null);
+  const [busy, setBusy] = useState<'logout' | 'delete' | 'consent' | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [notificationsDenied, setNotificationsDenied] = useState(false);
   const notificationsLock = useRef(false);
@@ -85,6 +85,25 @@ export default function SettingsScreen() {
       setErrorKey(errorMessageKey(error, 'errors.deleteAccountFailed'));
       setBusy(null);
     }
+  };
+
+  const withdrawConsent = async () => {
+    setBusy('consent');
+    setErrorKey(null);
+    try {
+      await saveProfile({ ai_consent_at: null });
+    } catch (error) {
+      setErrorKey(errorMessageKey(error, 'errors.saveFailed'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const confirmWithdrawConsent = () => {
+    Alert.alert(t('settings.withdrawConsent'), t('settings.withdrawConsentBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('settings.withdrawConsent'), style: 'destructive', onPress: () => void withdrawConsent() },
+    ]);
   };
 
   const confirmDeleteAccount = () => {
@@ -188,6 +207,22 @@ export default function SettingsScreen() {
           label={t('titles.feedback')}
           onPress={() => pushOnce('/settings/feedback')}
         />
+      </Card>
+
+      <Card>
+        <Text variant="label">{t('settings.aiConsent')}</Text>
+        <Text secondary variant="bodySmall">
+          {t(profile?.ai_consent_at ? 'settings.aiConsentOn' : 'settings.aiConsentOff')}
+        </Text>
+        {profile?.ai_consent_at ? (
+          <Button
+            title={t('settings.withdrawConsent')}
+            variant="outline"
+            onPress={confirmWithdrawConsent}
+            loading={busy === 'consent'}
+            disabled={busy !== null}
+          />
+        ) : null}
       </Card>
 
       <Card>

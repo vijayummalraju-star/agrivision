@@ -1,7 +1,7 @@
 export const APP_CONFIG = {
   name: 'AgriVision AI',
   tagline: 'Scan. Detect. Protect.',
-  version: '1.0.0',
+  version: '1.2.0',
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
   supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
   appEnv: process.env.EXPO_PUBLIC_APP_ENV ?? 'development',
@@ -33,6 +33,10 @@ export const APP_CONFIG = {
   offlineQueueKey: '@agrivision/offline_queue',
   /** How long to wait before sending offline drafts again after a temporary failure. */
   offlineRetryMs: 30_000,
+  /** The same, after the daily scan limit was reached. */
+  offlineDailyLimitRetryMs: 60 * 60 * 1000,
+  /** A scan with no result after this long has stopped; same limit as the server. */
+  scanStaleMs: 2 * 60 * 1000,
   onboardingKey: '@agrivision/onboarding_done',
 } as const;
 

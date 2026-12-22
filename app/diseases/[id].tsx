@@ -11,6 +11,7 @@ import { Text } from '@/src/components/ui/Text';
 import { isCropKey } from '@/src/constants/crops';
 import { useDisease } from '@/src/hooks/useDiseases';
 import { useLocale } from '@/src/hooks/useLocale';
+import { localizeDisease } from '@/src/i18n/diseaseText';
 import { parseDiseaseSources } from '@/src/services/diseases';
 import { spacing } from '@/src/theme';
 import { errorMessageKey } from '@/src/utils/errors';
@@ -34,8 +35,7 @@ export default function DiseaseDetailScreen() {
       </Screen>
     );
   }
-  const disease = library.disease;
-  if (!disease) {
+  if (!library.disease) {
     return (
       <Screen>
         <EmptyState title={t('diseases.notFound')} icon="search-outline" />
@@ -43,6 +43,7 @@ export default function DiseaseDetailScreen() {
     );
   }
 
+  const disease = localizeDisease(library.disease, locale);
   const crops = disease.crops_affected
     .map((crop) => (isCropKey(crop) ? t(`crops.${crop}`) : crop))
     .join(', ');
@@ -63,6 +64,12 @@ export default function DiseaseDetailScreen() {
         <Notice
           message={t('diseases.offlineCopy', { date: formatDate(library.data.savedAt, locale) })}
         />
+      ) : null}
+
+      {locale !== 'en' ? (
+        <Text secondary variant="caption">
+          {t('diseases.translationNote')}
+        </Text>
       ) : null}
 
       {disease.category ? (

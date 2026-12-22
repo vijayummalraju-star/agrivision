@@ -4,6 +4,9 @@ import {
   type AnalyzePlantResponse,
 } from "./schemas.ts";
 import { AiProviderError } from "./errors.ts";
+import type { Locale } from "./schemas.ts";
+import { TRANSLATION_JSON_SCHEMA, type TranslatableText } from "./translation.ts";
+import { translationInstruction } from "./promptInjection.ts";
 
 export { AiProviderError };
 
@@ -521,4 +524,60 @@ export async function completeChat(
   }
   const model = Deno.env.get("OPENAI_CHAT_MODEL") ?? "gpt-4o-mini";
   return { text: await chatWithOpenAI(input, model), provider: "openai", model };
+}
+
+function parseJsonText(raw: string | undefined): unknown {
+  const text = (raw ?? "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trimEnd();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new AiProviderError("AI_INVALID_RESPONSE", "Translation was not valid JSON");
+  }
+}
+
+/** Translates result text. The caller checks the reply against the original. */
+export async function translateResultText(text: TranslatableText, locale: Locale): Promise<unknown> {
+  const provider = getProvider();
+  const systemInstruction = translationInstruction(locale);
+  const content = JSON.stringify(text);
+
+  if (provider === "gemini") {
+    const model = Deno.env.get("GEMINI_CHAT_MODEL") ?? DEFAULT_GEMINI_MODEL;
+    const apiKey = requireKey("GEMINI_API_KEY");
+    const data = await providerFetch(
+      `Gemini/${model}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents: [{ role: "user", parts: [{ text: content }] }],
+          generationConfig: { responseMimeType: "application/json" },
+        }),
+      },
+    ) as GeminiGenerateResponse;
+    return parseJsonText(geminiTextParts(data, false).join(""));
+  }
+
+  const model = Deno.env.get("OPENAI_CHAT_MODEL") ?? "gpt-4o-mini";
+  const apiKey = requireKey("OPENAI_API_KEY");
+  const data = await providerFetch("OpenAI", "https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: "system", content: systemInstruction },
+        { role: "user", content },
+      ],
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "scan_translation", strict: true, schema: TRANSLATION_JSON_SCHEMA },
+      },
+      // Telugu and Hindi use several tokens per word.
+      max_completion_tokens: 8000,
+    }),
+  }) as { choices?: { message?: { content?: string } }[] };
+  return parseJsonText(data.choices?.[0]?.message?.content);
 }

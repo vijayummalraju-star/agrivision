@@ -1,5 +1,7 @@
 # AgriVision AI — mobile UI re-audit
 
+> **Historical report from November 2026.** Parts are out of date (for example, Google sign-in, profile photos and CI now exist). See the README and `docs/` for the current state.
+
 Independent re-check after the UI fix wave. The earlier logs were treated as claims. Every finding below was checked in the current source.
 
 Verification labels:

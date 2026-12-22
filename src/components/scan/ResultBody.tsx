@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { AssessmentBadge } from '@/src/components/scan/AssessmentBadge';
 import { Card } from '@/src/components/ui/Card';
@@ -6,9 +7,14 @@ import { DisclaimerBanner } from '@/src/components/ui/DisclaimerBanner';
 import { Notice } from '@/src/components/ui/Notice';
 import { Text } from '@/src/components/ui/Text';
 import { spacing } from '@/src/theme';
+import type { LocaleCode } from '@/src/store/settingsStore';
 import type { AnalyzePlantResponse } from '@/src/types/ai';
 
-type Props = { analysis: AnalyzePlantResponse };
+type Props = {
+  analysis: AnalyzePlantResponse;
+  /** Language of the headings; the app language when not set. */
+  locale?: LocaleCode;
+};
 
 function BulletList({ items }: { items: string[] }) {
   return (
@@ -27,15 +33,19 @@ function BulletList({ items }: { items: string[] }) {
  * The educational content of one scan result. Only what the analysis contains
  * is shown: there is no confidence figure and nothing is added on the device.
  */
-export function ResultBody({ analysis }: Props) {
-  const { t } = useTranslation();
+export function ResultBody({ analysis, locale }: Props) {
+  const { t: appT, i18n } = useTranslation();
+  const t: TFunction = locale ? i18n.getFixedT(locale) : appT;
   const symptoms = analysis.visibleSymptoms ?? [];
 
   return (
     <View style={styles.wrap}>
       <View style={styles.header}>
         <Text variant="title">{analysis.plantName ?? t('result.unknownPlant')}</Text>
-        <AssessmentBadge status={analysis.assessmentStatus} />
+        <AssessmentBadge
+          status={analysis.assessmentStatus}
+          label={t(`assessment.${analysis.assessmentStatus}`)}
+        />
         <Text secondary variant="bodySmall">
           {t(`result.statusHelp.${analysis.assessmentStatus}`)}
         </Text>
@@ -107,7 +117,7 @@ export function ResultBody({ analysis }: Props) {
         </View>
       ) : null}
 
-      <DisclaimerBanner text={analysis.disclaimer || undefined} />
+      <DisclaimerBanner text={analysis.disclaimer || t('disclaimer.educational')} />
       <Text secondary variant="caption">
         {t('disclaimer.resultFooter')}
       </Text>

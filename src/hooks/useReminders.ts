@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getScheduledReminderIds, hasNotificationPermission } from '@/src/services/notifications';
 import {
+  completeReminder,
   createReminder,
   deleteReminder,
   listReminders,
+  updateReminder,
   type ReminderInput,
 } from '@/src/services/reminders';
 import { useAuthStore } from '@/src/store/authStore';
@@ -54,6 +56,26 @@ export function useCreateReminder() {
       if (!userId) throw new Error('errors.sessionExpired');
       return createReminder(userId, input);
     },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: reminderKeys.all }),
+  });
+}
+
+export function useUpdateReminder(reminder: Reminder) {
+  const userId = useAuthStore((s) => s.user?.id);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ReminderInput) => {
+      if (!userId) throw new Error('errors.sessionExpired');
+      return updateReminder(userId, reminder, input);
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: reminderKeys.all }),
+  });
+}
+
+export function useCompleteReminder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (reminder: Reminder) => completeReminder(reminder),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: reminderKeys.all }),
   });
 }
