@@ -1,4 +1,7 @@
 import { filterDiseases, parseDiseaseSources } from '@/src/services/diseases';
+import { localizeDisease } from '@/src/i18n/diseaseText';
+import hi from '@/src/i18n/diseases/hi.json';
+import te from '@/src/i18n/diseases/te.json';
 import type { Disease } from '@/src/types/database';
 
 function disease(overrides: Partial<Disease>): Disease {
@@ -73,6 +76,29 @@ describe('filterDiseases', () => {
   it('combines filters', () => {
     expect(ids(filterDiseases(LIBRARY, { crop: 'tomato', category: 'bacterial' }))).toEqual(['wilt']);
     expect(ids(filterDiseases(LIBRARY, { crop: 'rice', search: 'blight' }))).toEqual([]);
+  });
+});
+
+describe('localizeDisease', () => {
+  it('translates a known entry and leaves its other fields and unknown entries alone', () => {
+    const local = localizeDisease(LIBRARY[0], 'te');
+    expect(local.common_name).toMatch(/[\u0C00-\u0C7F]/);
+    expect(local.scientific_name).toBe('Magnaporthe oryzae');
+    expect(localizeDisease(LIBRARY[0], 'en')).toBe(LIBRARY[0]);
+    expect(localizeDisease(LIBRARY[2], 'hi')).toBe(LIBRARY[2]);
+  });
+
+  it('finds an entry by its translated and its English name', () => {
+    const name = localizeDisease(LIBRARY[1], 'hi').common_name;
+    expect(ids(filterDiseases(LIBRARY, { search: name, locale: 'hi' }))).toEqual(['late']);
+    expect(ids(filterDiseases(LIBRARY, { search: 'late blight', locale: 'hi' }))).toEqual(['late']);
+  });
+
+  it('has the same complete entries in both languages', () => {
+    expect(Object.keys(te).sort()).toEqual(Object.keys(hi).sort());
+    for (const entry of [...Object.values(te), ...Object.values(hi)]) {
+      expect(Object.values(entry).every((text) => text.trim().length > 0)).toBe(true);
+    }
   });
 });
 

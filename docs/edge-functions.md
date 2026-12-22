@@ -4,7 +4,7 @@ All functions are `POST`, require `Authorization: Bearer <user JWT>`, and reply 
 
 ## Who checks the JWT
 
-`supabase/config.toml` sets `verify_jwt = false` for all four functions, and each function
+`supabase/config.toml` sets `verify_jwt = false` for every function, and each function
 verifies the caller itself: `requireUser()` in `_shared/auth.ts` asks Supabase Auth to validate
 the token and is the first call in every handler. A request without a valid user token gets
 `401 UNAUTHORIZED` from the function.
@@ -36,6 +36,7 @@ The app reads `code` through `src/services/functionErrors.ts` (`EdgeFunctionErro
 | `INVALID_REQUEST` | 400 | Body failed Zod validation (`details` included) | No |
 | `PROMPT_REJECTED` | 400 | Notes/message matched the prompt-injection filter | Edit text |
 | `RATE_LIMITED` | 429 | Per-user hourly limit reached (`Retry-After` header) | After header |
+| `DAILY_LIMIT_REACHED` | 429 | The user's or the whole project's daily AI limit is reached; resets at 00:00 UTC | Next day |
 | `IMAGE_NOT_FOUND` | 404 | Nothing at `storagePath` in `plant-images` | Re-upload |
 | `INVALID_IMAGE` | 400 | The stored file's bytes are not a JPEG, PNG or WebP image, or it is over 10 MB | Choose another photo |
 | `PLANT_NOT_FOUND` | 404 | `plantId` is missing, deleted, or belongs to someone else | No |
@@ -76,12 +77,12 @@ already has a completed result returns that stored result with `cached: true` an
 call the AI again. The stored payload is parsed with the analysis schema first: unexpected
 fields are dropped, and a payload that does not validate is not returned (the image is
 analyzed again). Failed scans may be retried. A scan stuck in `processing` for more than
-2 minutes is treated as stale and may be retried. Every call (including cached replays)
-counts toward the hourly rate limit. If the rate-limit check itself fails or returns an
+2 minutes is treated as stale and may be retried. Only a request that is about to call the
+AI counts toward the limits; cached replays do not. If the rate-limit check itself fails or returns an
 unusable result, the request is refused (`500`) rather than allowed through.
 
-Order of checks: JWT → JSON → schema → path ownership → prompt filter → rate limit → scan
-lookup → plant ownership → image download → image type and size → AI.
+Order of checks: JWT → JSON → schema → path ownership → consent → prompt filter → scan lookup →
+plant ownership → image download → image type and size → hourly and daily limits → AI.
 
 In the app these codes are turned into translated messages by `src/utils/errors.ts`
 (`errorMessageKey`); the raw `error` text is never shown to the user.
@@ -91,6 +92,20 @@ In the app these codes are turned into translated messages by `src/utils/errors.
 Request: `{ "message": "string (1–4000)", "conversationId": "uuid?", "locale": "en|te|hi?", "plantContext": { "plantName": "?", "crop": "?" } }`.
 Success: `{ "conversationId": "uuid", "reply": "string" }`. The function writes both chat
 messages; clients can read them but cannot insert, update or delete `chat_messages` rows.
+
+## translate-scan
+
+Request: `{ "scanId": "uuid", "locale": "en|te|hi" }`. Success:
+`{ "scanId": "uuid", "locale": "te", "analysis": { ... }, "cached": false }`.
+
+Only readable text is sent to the AI. The assessment, severity and expert-advice flags come from the
+original result, and a reply that drops or adds an item is refused (`AI_INVALID_RESPONSE`). Each
+translation is saved in `scan_results.translations`, so a language is paid for once per scan.
+
+## Checking accuracy
+
+`supabase/functions/eval/evaluate-scans.ts` compares the AI with photos labelled by an expert. The
+instructions are at the top of the file. It calls the paid AI service.
 
 ## Secrets (Edge only — never in the app)
 
@@ -102,6 +117,10 @@ messages; clients can read them but cannot insert, update or delete `chat_messag
 | `GEMINI_VISION_MODEL`, `GEMINI_CHAT_MODEL` | Default `gemini-3.5-flash-lite` (model names change — check Google AI Studio) |
 | `AI_TIMEOUT_MS` | Provider timeout, default 45000 |
 | `RATE_LIMIT_ANALYZE_PLANT`, `RATE_LIMIT_AGRICULTURAL_ASSISTANT`, `RATE_LIMIT_DELETE_SCAN`, `RATE_LIMIT_DELETE_ACCOUNT` | Per-hour limits (defaults 30 / 60 / 100 / 3) |
+| `RATE_LIMIT_TRANSLATE_SCAN` | Per-hour translations, default 30 |
+| `DAILY_LIMIT_ANALYZE_PLANT`, `DAILY_LIMIT_AGRICULTURAL_ASSISTANT`, `DAILY_LIMIT_TRANSLATE_SCAN` | Per user per day (defaults 60 / 120 / 60) |
+| `GLOBAL_DAILY_LIMIT_ANALYZE_PLANT`, `GLOBAL_DAILY_LIMIT_AGRICULTURAL_ASSISTANT`, `GLOBAL_DAILY_LIMIT_TRANSLATE_SCAN` | Whole project per day (defaults 1000 / 2000 / 1000) |
+| `ALLOWED_ORIGIN` | Website allowed to call the functions from a browser; default `*` |
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` are injected automatically by
 Supabase (cloud and `supabase functions serve`).

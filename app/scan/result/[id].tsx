@@ -1,13 +1,16 @@
 import { useRef, useState } from 'react';
 import { Alert, Platform, Share, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ImagePreview } from '@/src/components/scan/ImagePreview';
 import { openScanTab } from '@/src/components/scan/openScanTab';
 import { ReadScanResult } from '@/src/components/scan/ReadScanResult';
 import { ResultBody } from '@/src/components/scan/ResultBody';
+import { getResultSpeechLocale } from '@/src/components/scan/resultSpeech';
 import { ScanFeedback } from '@/src/components/scan/ScanFeedback';
 import { Button } from '@/src/components/ui/Button';
+import { ChipGroup } from '@/src/components/ui/ChipGroup';
 import { DemoBanner } from '@/src/components/ui/DisclaimerBanner';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ErrorState } from '@/src/components/ui/ErrorState';
@@ -16,7 +19,15 @@ import { Notice } from '@/src/components/ui/Notice';
 import { Screen } from '@/src/components/ui/Screen';
 import { Text } from '@/src/components/ui/Text';
 import { useLocale } from '@/src/hooks/useLocale';
-import { useDeleteScan, useRetryScan, useScan, useScanImageUrl, useScanResult } from '@/src/hooks/useScans';
+import {
+  useDeleteScan,
+  useRetryScan,
+  useScan,
+  useScanImageUrl,
+  useScanResult,
+} from '@/src/hooks/useScans';
+import { useScanTranslation } from '@/src/hooks/useScanTranslation';
+import { SUPPORTED_LOCALES } from '@/src/i18n';
 import { analyzePlantResponseSchema } from '@/src/schemas/aiResult';
 import { EdgeFunctionError } from '@/src/services/functionErrors';
 import { isCurrentScanOwner, useScanSessionStore } from '@/src/store/scanSessionStore';
@@ -24,13 +35,14 @@ import { spacing } from '@/src/theme';
 import type { AnalyzePlantResponse } from '@/src/types/ai';
 import { errorMessageKey } from '@/src/utils/errors';
 import { formatDateTime } from '@/src/utils/format';
+import { isScanRunning } from '@/src/utils/scanStatus';
 
 function scanAnother() {
   openScanTab();
 }
 
 export default function ScanResultScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const locale = useLocale();
   const { id } = useLocalSearchParams<{ id: string }>();
   const isDemoId = Boolean(id?.startsWith('demo-'));
@@ -42,7 +54,10 @@ export default function ScanResultScreen() {
   const localUri = useScanSessionStore((s) => s.pendingUri);
 
   const scan = useScan(scanId);
-  const stored = useScanResult(scanId);
+  // The time of the last answer is used, so this changes only when data arrives.
+  const running = !sessionResult && isScanRunning(scan.data, scan.dataUpdatedAt);
+  const stored = useScanResult(scanId, running);
+  const translation = useScanTranslation(scanId);
   const image = useScanImageUrl(sessionResult ? null : scan.data?.storage_path);
   const remove = useDeleteScan();
   const retry = useRetryScan();
@@ -83,7 +98,7 @@ export default function ScanResultScreen() {
     if (Platform.OS === 'web') confirming.current = false;
   };
 
-  const share = async (shared: AnalyzePlantResponse) => {
+  const share = async (shared: AnalyzePlantResponse, t: TFunction) => {
     if (shareLock.current) return;
     shareLock.current = true;
     setSharing(true);
@@ -153,11 +168,14 @@ export default function ScanResultScreen() {
 
   if (!analysis && scanRow) {
     const failed = scanRow.status === 'failed';
+    const stale = !failed && !running && !stored.isFetching;
     const reasonKey = failed
       ? errorMessageKey(new EdgeFunctionError('', scanRow.error_message, 500), 'errors.scanFailed')
       : stored.data
         ? 'errors.aiInvalid'
-        : 'result.processing';
+        : stale
+          ? 'result.stale'
+          : 'result.processing';
 
     return (
       <Screen scroll>
@@ -167,11 +185,11 @@ export default function ScanResultScreen() {
           imageWidth={sessionResult ? photoWidth : undefined}
           imageHeight={sessionResult ? photoHeight : undefined}
         />
-        <Text variant="title">{t(failed ? 'scan.failedTitle' : 'result.pendingTitle')}</Text>
+        <Text variant="title">{t(failed || stale ? 'scan.failedTitle' : 'result.pendingTitle')}</Text>
         <Text secondary variant="caption">
           {formatDateTime(scanRow.created_at, locale)}
         </Text>
-        <Notice tone={failed ? 'error' : 'info'} message={t(reasonKey)} />
+        <Notice tone={failed || stale ? 'error' : 'info'} message={t(reasonKey)} />
         {failed ? (
           <Text secondary variant="bodySmall">
             {t('scan.failedNoResult')}
@@ -182,7 +200,7 @@ export default function ScanResultScreen() {
         ) : null}
         {actionErrorKey ? <Notice tone="error" message={t(actionErrorKey)} /> : null}
 
-        {failed ? (
+        {failed || stale ? (
           <Button
             title={t('result.retry')}
             onPress={() => retry.mutate(scanRow)}
@@ -215,6 +233,11 @@ export default function ScanResultScreen() {
 
   if (!analysis) return null;
 
+  const sourceLocale = getResultSpeechLocale(analysis, locale, isDemo);
+  const shown = translation.translation ?? analysis;
+  // Until a language is picked, headings stay in the app language.
+  const shownLocale = translation.translation ? translation.chosen : translation.chosen ? sourceLocale : null;
+
   return (
     <Screen scroll>
       {isDemo ? <DemoBanner /> : null}
@@ -230,8 +253,31 @@ export default function ScanResultScreen() {
         </Text>
       ) : null}
 
-      <ReadScanResult key={id} analysis={analysis} appLocale={locale} isDemo={isDemo} />
-      <ResultBody analysis={analysis} />
+      {!isDemo && scanId ? (
+        <View style={styles.actions}>
+          <ChipGroup
+            label={t('result.languageLabel')}
+            options={SUPPORTED_LOCALES.map((item) => ({ value: item.code, label: item.label }))}
+            value={translation.chosen ?? sourceLocale}
+            onChange={(value) => value && void translation.choose(value, sourceLocale)}
+          />
+          {translation.loading ? <Notice message={t('result.translating')} /> : null}
+          {translation.errorKey ? <Notice tone="error" message={t(translation.errorKey)} /> : null}
+          {translation.translation ? (
+            <Text secondary variant="caption">
+              {t('result.translatedNote')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      <ReadScanResult
+        key={`${id}-${shownLocale ?? sourceLocale}`}
+        analysis={shown}
+        appLocale={shownLocale ?? locale}
+        isDemo={isDemo}
+      />
+      <ResultBody analysis={shown} locale={shownLocale ?? undefined} />
 
       {actionErrorKey ? <Notice tone="error" message={t(actionErrorKey)} /> : null}
 
@@ -239,7 +285,7 @@ export default function ScanResultScreen() {
         <Button
           title={t('result.share')}
           variant="secondary"
-          onPress={() => share(analysis)}
+          onPress={() => share(shown, shownLocale ? i18n.getFixedT(shownLocale) : t)}
           loading={sharing}
           fullWidth
         />

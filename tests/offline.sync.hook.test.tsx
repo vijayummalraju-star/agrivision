@@ -39,6 +39,16 @@ describe('offline sync retry', () => {
     jest.useRealTimers();
   });
 
+  it('waits an hour, not 30 seconds, after the daily limit', async () => {
+    await enqueueOfflineScan({ userId: USER_ID, localUri: 'file:///leaf.jpg' });
+    jest.mocked(analyzePlantFromImage).mockRejectedValue(new EdgeFunctionError('', 'DAILY_LIMIT_REACHED', 429));
+    await renderHook(() => useOfflineSync(true));
+    await act(async () => jest.advanceTimersByTimeAsync(APP_CONFIG.offlineRetryMs * 2));
+    expect(analyzePlantFromImage).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTimeAsync(APP_CONFIG.offlineDailyLimitRetryMs));
+    expect(analyzePlantFromImage).toHaveBeenCalledTimes(2);
+  });
+
   it('does not start a queued upload while consent is missing', async () => {
     await enqueueOfflineScan({ userId: USER_ID, localUri: 'file:///leaf.jpg' });
     useAuthStore.getState().setProfile(null);

@@ -147,6 +147,49 @@ describe('Data API least privilege (PGlite)', () => {
     });
   });
 
+  describe('daily AI budget', () => {
+    const budget = async (user: string, userLimit: number, globalLimit: number) =>
+      (
+        await as<{ r: string }>(
+          db,
+          asService,
+          `SELECT public.check_ai_daily_budget($1, 'budget_test', $2, $3) AS r`,
+          [user, userLimit, globalLimit],
+        )
+      ).rows[0].r;
+
+    it('stops one user, then the whole project, without charging a refused request', async () => {
+      expect(await budget(USER_A, 2, 3)).toBe('allowed');
+      expect(await budget(USER_A, 2, 3)).toBe('allowed');
+      expect(await budget(USER_A, 2, 3)).toBe('user_limit');
+      expect(await budget(USER_B, 2, 3)).toBe('allowed');
+      expect(await budget(USER_B, 2, 3)).toBe('global_limit');
+      const { rows } = await db.query<{ n: number }>(
+        `SELECT request_count AS n FROM public.ai_user_daily_usage WHERE user_id = $1 AND action = 'budget_test'`,
+        [USER_B],
+      );
+      expect(rows[0].n).toBe(1);
+    });
+
+    it('is not readable or callable by a signed-in user', async () => {
+      await expect(as(db, asA, 'SELECT * FROM public.ai_global_daily_usage')).rejects.toThrow(DENIED);
+      await expect(
+        as(db, asA, `SELECT public.check_ai_daily_budget($1, 'x', 1, 1)`, [USER_A]),
+      ).rejects.toThrow(DENIED);
+    });
+  });
+
+  describe('app error reports', () => {
+    const insert = `INSERT INTO public.app_errors (user_id, name, message, app_version, platform)
+      VALUES ($1, 'TypeError', 'failed', '1.2.0', 'android 35')`;
+
+    it('can be written for oneself only and never read back', async () => {
+      await as(db, asA, insert, [USER_A]);
+      await expect(as(db, asA, insert, [USER_B])).rejects.toThrow(DENIED);
+      await expect(as(db, asA, 'SELECT * FROM public.app_errors')).rejects.toThrow(DENIED);
+    });
+  });
+
   describe('profiles', () => {
     it('lets a user change their own name, language and AI consent', async () => {
       const res = await as(
