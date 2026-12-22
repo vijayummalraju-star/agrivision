@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
@@ -26,6 +26,7 @@ import { spacing } from '@/src/theme';
 import type { Conversation } from '@/src/types/database';
 import { errorMessageKey } from '@/src/utils/errors';
 import { formatDateTime } from '@/src/utils/format';
+import { showAlert } from '@/src/utils/alert';
 
 export default function AssistantListScreen() {
   const { t } = useTranslation();
@@ -44,7 +45,7 @@ export default function AssistantListScreen() {
   const onDeleteError = (error: unknown) => setErrorKey(errorMessageKey(error, 'errors.deleteFailed'));
 
   const confirmDelete = (conversation: Conversation) => {
-    Alert.alert(t('assistant.deleteTitle'), t('assistant.deleteBody'), [
+    showAlert(t('assistant.deleteTitle'), t('assistant.deleteBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
@@ -65,7 +66,7 @@ export default function AssistantListScreen() {
   };
 
   const confirmDeleteAll = () => {
-    Alert.alert(t('assistant.deleteAllTitle'), t('assistant.deleteAllBody'), [
+    showAlert(t('assistant.deleteAllTitle'), t('assistant.deleteAllBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('assistant.deleteAll'),
