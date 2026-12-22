@@ -457,6 +457,7 @@
   "reminders": {
     "add": "Add reminder",
     "save": "Save reminder",
+    "channelName": "Plant reminders",
     "localNote": "Reminders ring on phones where you are signed in. They stop when you sign out and come back when you sign in again.",
     "emptyTitle": "No reminders yet",
     "emptyBody": "Add a reminder to inspect, water or re-scan a plant.",

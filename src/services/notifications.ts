@@ -12,6 +12,7 @@ import {
   type NotificationTriggerInput,
 } from 'expo-notifications';
 import { Platform } from 'react-native';
+import i18n from '@/src/i18n';
 import { useAuthStore } from '@/src/store/authStore';
 import type { ReminderRecurrence } from '@/src/types/database';
 
@@ -81,7 +82,7 @@ export async function scheduleLocalReminder(params: {
 
   if (Platform.OS === 'android') {
     await setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Plant reminders',
+      name: i18n.t('reminders.channelName'),
       importance: AndroidImportance.DEFAULT,
     });
   }
