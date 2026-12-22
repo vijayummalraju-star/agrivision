@@ -52,7 +52,7 @@ const TYPED_COLUMNS: Record<string, string[]> = {
   }),
   scan_results: keys<ScanResultRow>()({
     id: true, scan_id: true, schema_version: true, payload: true, model_provider: true,
-    model_name: true, created_at: true,
+    model_name: true, translations: true, created_at: true,
   }),
   diseases: keys<Disease>()({
     id: true, common_name: true, scientific_name: true, category: true, crops_affected: true,
