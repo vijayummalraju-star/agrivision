@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { pushOnce } from '@/src/components/navigation/pushOnce';
+import { Button } from '@/src/components/ui/Button';
 import { DisclaimerBanner } from '@/src/components/ui/DisclaimerBanner';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ErrorState } from '@/src/components/ui/ErrorState';
@@ -11,7 +14,7 @@ import { Text } from '@/src/components/ui/Text';
 import { isCropKey } from '@/src/constants/crops';
 import { useDisease } from '@/src/hooks/useDiseases';
 import { useLocale } from '@/src/hooks/useLocale';
-import { parseDiseaseSources } from '@/src/services/diseases';
+import { localizeDisease, parseDiseaseSources } from '@/src/services/diseases';
 import { spacing } from '@/src/theme';
 import { errorMessageKey } from '@/src/utils/errors';
 import { formatDate } from '@/src/utils/format';
@@ -21,6 +24,7 @@ export default function DiseaseDetailScreen() {
   const locale = useLocale();
   const { id } = useLocalSearchParams<{ id: string }>();
   const library = useDisease(id);
+  const [showOriginal, setShowOriginal] = useState(false);
 
   if (library.isLoading) return <Loading />;
   if (library.isError) {
@@ -34,14 +38,17 @@ export default function DiseaseDetailScreen() {
       </Screen>
     );
   }
-  const disease = library.disease;
-  if (!disease) {
+  const original = library.disease;
+  if (!original) {
     return (
       <Screen>
         <EmptyState title={t('diseases.notFound')} icon="search-outline" />
       </Screen>
     );
   }
+
+  const localized = localizeDisease(original, locale);
+  const disease = showOriginal ? original : localized.disease;
 
   const crops = disease.crops_affected
     .map((crop) => (isCropKey(crop) ? t(`crops.${crop}`) : crop))
@@ -65,6 +72,18 @@ export default function DiseaseDetailScreen() {
         />
       ) : null}
 
+      {localized.translated ? (
+        <Notice
+          message={t('diseases.translationDraft')}
+          actionLabel={t(showOriginal ? 'diseases.showTranslation' : 'diseases.showEnglish')}
+          onAction={() => setShowOriginal((value) => !value)}
+        />
+      ) : locale !== 'en' ? (
+        <Text secondary variant="caption">
+          {t('diseases.englishOnly')}
+        </Text>
+      ) : null}
+
       {disease.category ? (
         <Section title={t('diseases.category')} body={t(`diseaseCategories.${disease.category}`)} />
       ) : null}
@@ -77,6 +96,11 @@ export default function DiseaseDetailScreen() {
       {disease.management_chemical ? (
         <View style={styles.section}>
           <Text variant="subtitle">{t('diseases.chemical')}</Text>
+          {locale !== 'en' ? (
+            <Text secondary variant="caption">
+              {t('diseases.chemicalEnglish')}
+            </Text>
+          ) : null}
           <Text style={styles.source}>{disease.management_chemical}</Text>
           <Notice tone="warning" message={t('diseases.chemicalCaution')} />
         </View>
@@ -94,6 +118,7 @@ export default function DiseaseDetailScreen() {
         </View>
       ) : null}
 
+      <Button title={t('experts.find')} variant="outline" onPress={() => pushOnce('/experts')} fullWidth />
       <DisclaimerBanner />
     </Screen>
   );

@@ -45,6 +45,7 @@ class MemoryStore implements ScanStore {
   addScan(partial: Partial<ScanRecord> & { userId: string; storagePath: string }): ScanRecord {
     const scan: ScanRecord = {
       id: crypto.randomUUID(),
+      extraPaths: [],
       status: "pending",
       updatedAt: new Date(this.clock()).toISOString(),
       ...partial,
@@ -77,6 +78,7 @@ class MemoryStore implements ScanStore {
   createScan(input: {
     userId: string;
     storagePath: string;
+    extraPaths: string[];
     cropType?: string | null;
     userNotes?: string | null;
   }) {
@@ -84,7 +86,12 @@ class MemoryStore implements ScanStore {
     this.created.push({ cropType: input.cropType, userNotes: input.userNotes });
     this.seq++;
     return Promise.resolve(
-      this.addScan({ userId: input.userId, storagePath: input.storagePath, status: "processing" }),
+      this.addScan({
+        userId: input.userId,
+        storagePath: input.storagePath,
+        extraPaths: input.extraPaths,
+        status: "processing",
+      }),
     );
   }
   private set(id: string, status: ScanRecord["status"]) {
@@ -131,7 +138,13 @@ class MemoryStore implements ScanStore {
 interface Harness {
   handle: (req: Request) => Promise<Response>;
   store: MemoryStore;
-  aiCalls: { userNotes?: string; cropType?: string; mimeType: string; systemInstruction: string }[];
+  aiCalls: {
+    userNotes?: string;
+    cropType?: string;
+    mimeType: string;
+    systemInstruction: string;
+    extraImages: number;
+  }[];
   rateLimitCalls: string[];
   clock: { now: number };
 }
@@ -165,6 +178,7 @@ function setup(overrides: Partial<AnalyzeDeps> & { rateLimited?: boolean } = {})
         cropType: input.cropType,
         mimeType: input.mimeType,
         systemInstruction: input.systemInstruction,
+        extraImages: input.extraImages?.length ?? 0,
       });
       return Promise.resolve({ result: ANALYSIS, provider: "openai", model: "test-model" });
     },
@@ -704,4 +718,58 @@ Deno.test("a completed scan stores a summary for history search", async () => {
   assertEquals(summary?.assessmentStatus, ANALYSIS.assessmentStatus);
   assertEquals(summary?.plantName, ANALYSIS.plantName);
   assertEquals(summary?.summary, ANALYSIS.issues[0].name);
+});
+
+// ---------------------------------------------------------------------------
+// More than one photo
+// ---------------------------------------------------------------------------
+
+const EXTRA_1 = `${USER_A}/1700000001_scan.jpg`;
+const EXTRA_2 = `${USER_A}/1700000002_scan.jpg`;
+
+Deno.test("extra photos are stored on the scan, sent to the AI and charged once", async () => {
+  const { handle, store, aiCalls, rateLimitCalls } = setup();
+  store.images.set(EXTRA_1, { bytes: JPEG_BYTES, type: "image/jpeg" });
+  store.images.set(EXTRA_2, { bytes: PNG_BYTES, type: "image/png" });
+  const { status, body } = await read(
+    await handle(post({ storagePath: PATH_A, additionalPaths: [EXTRA_1, EXTRA_2] })),
+  );
+  assertEquals(status, 200);
+  assertEquals(store.scans.get(body.scanId as string)?.extraPaths, [EXTRA_1, EXTRA_2]);
+  assertEquals(aiCalls.map((call) => call.extraImages), [2]);
+  assertEquals(rateLimitCalls.length, 1);
+});
+
+Deno.test("extra photos must be owned, distinct, few and present", async () => {
+  const { handle, store, aiCalls } = setup();
+  const cases: [string[], number, string][] = [
+    [[PATH_B], 403, "FORBIDDEN_PATH"],
+    [[PATH_A], 400, "INVALID_REQUEST"],
+    [[EXTRA_1, EXTRA_2, `${USER_A}/3.jpg`], 400, "INVALID_REQUEST"],
+    [[EXTRA_1], 404, "IMAGE_NOT_FOUND"],
+  ];
+  for (const [additionalPaths, wantStatus, code] of cases) {
+    const { status, body } = await read(await handle(post({ storagePath: PATH_A, additionalPaths })));
+    assertEquals([status, body.code], [wantStatus, code]);
+  }
+  store.images.set(EXTRA_1, { bytes: new Uint8Array([1, 2, 3]), type: "image/jpeg" });
+  const { body } = await read(await handle(post({ storagePath: PATH_A, additionalPaths: [EXTRA_1] })));
+  assertEquals(body.code, "INVALID_IMAGE");
+  assertEquals(aiCalls.length, 0);
+  assertEquals(store.scans.size, 0);
+});
+
+Deno.test("a retry uses the photos stored on the scan, not the ones in the request", async () => {
+  const { handle, store, aiCalls } = setup();
+  store.images.set(EXTRA_1, { bytes: JPEG_BYTES, type: "image/jpeg" });
+  const scan = store.addScan({
+    userId: USER_A,
+    storagePath: PATH_A,
+    extraPaths: [EXTRA_1],
+    status: "failed",
+  });
+  const { status } = await read(await handle(post({ storagePath: PATH_A, scanId: scan.id })));
+  assertEquals(status, 200);
+  assertEquals(store.downloadCalls, [PATH_A, EXTRA_1]);
+  assertEquals(aiCalls[0].extraImages, 1);
 });

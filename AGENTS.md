@@ -50,6 +50,12 @@ npx expo-doctor
 
 `schemaVersion`, `plantName`, `assessmentStatus`, `issues`, `educationalNotes`, `careSuggestions`, `disclaimer`, `sourcesSuggested`.
 
+`analyze-plant` accepts up to two `additionalPaths` (more photos of the same plant), stored in `scans.extra_paths`. Anything that deletes a scan's photo must also delete those.
+
+## Library content
+
+`diseases.translations` holds te/hi text and is read only through `localizeDisease()`. It never contains chemical guidance. Seed entries must cite a real source and give no doses. Matching a scan issue to an entry (`findRelatedDiseases`) is "related reading", never a diagnosis.
+
 ## Security
 
 RLS ownership, JWT on Edge Functions, private `plant-images`, rate limits, prompt-injection hardening, account deletion path.
