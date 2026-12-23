@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="150" viewBox="0 0 240 150" role="img" aria-labelledby="title">
+  <title id="title">Water drops fall on a seedling as it grows</title>
+  <style>
+    .plant { animation: grow 5s ease-in-out infinite; transform-origin: 120px 118px; }
+    .drop { animation: fall 1.7s ease-in infinite; }
+    .d2 { animation-delay: -.6s; }
+    .d3 { animation-delay: -1.1s; }
+    @keyframes grow { 0%, 100% { transform: scale(.92); } 50% { transform: scale(1.06); } }
+    @keyframes fall { 0% { opacity: 0; transform: translateY(-14px); } 25% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(58px); } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <rect width="240" height="150" rx="18" fill="#123a2c"/>
+  <path d="M70 118h100" stroke="#a47b4e" stroke-width="8" stroke-linecap="round"/>
+  <g class="plant">
+    <path d="M120 112V78" fill="none" stroke="#abedb1" stroke-width="4" stroke-linecap="round"/>
+    <path d="M121 82c0-22 14-34 38-36-3 23-16 37-38 36ZM119 94c-2-18-15-28-36-27 5 19 17 29 36 27Z" fill="#6fd08e"/>
+  </g>
+  <g fill="#8fd3ff">
+    <path class="drop" d="M72 30c6 8 8 11 8 15a8 8 0 0 1-16 0c0-4 2-7 8-15Z"/><path class="drop d2" d="M122 14c5 7 7 10 7 13a7 7 0 0 1-14 0c0-3 2-6 7-13Z"/><path class="drop d3" d="M174 30c6 8 8 11 8 15a8 8 0 0 1-16 0c0-4 2-7 8-15Z"/>
+  </g>
+</svg>

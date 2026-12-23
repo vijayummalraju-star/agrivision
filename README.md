@@ -17,16 +17,28 @@ Take a photo of a plant to see possible signs of common problems and learn how t
 > [!IMPORTANT]
 > Results are educational guidance, not a diagnosis. Ask a local agricultural expert before you treat a crop.
 
+## How it works
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%"><img src="docs/assets/step-photo.svg" alt="" width="240"><br><strong>1. Take a photo</strong><br>Get close to the leaves that worry you.</td>
+    <td align="center" valign="top" width="33%"><img src="docs/assets/step-check.svg" alt="" width="240"><br><strong>2. See what it might be</strong><br>Read or listen to possible issues.</td>
+    <td align="center" valign="top" width="33%"><img src="docs/assets/step-care.svg" alt="" width="240"><br><strong>3. Care for your plant</strong><br>Follow the tips and set reminders.</td>
+  </tr>
+</table>
+
 ## See the app
 
 <p align="center">
-  <img src="docs/assets/screen-home.png" alt="Home screen with language choice, Take photo button and tip of the day" width="23%">
-  <img src="docs/assets/screen-result.png" alt="Sample scan result for a tomato plant, marked as a possible issue and labelled demo mode" width="23%">
-  <img src="docs/assets/screen-library.png" alt="Disease library with search, crop and problem type filters" width="23%">
-  <img src="docs/assets/screen-telugu.png" alt="Home screen in Telugu" width="23%">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/screen-result.png">
+    <img src="docs/assets/app-demo.gif" alt="Demo: choose a photo, check it, then scroll through a sample result for a tomato plant" width="31%">
+  </picture>
+  <img src="docs/assets/screen-library.png" alt="Disease library with search, crop and problem type filters" width="31%">
+  <img src="docs/assets/screen-telugu.png" alt="Home screen in Telugu" width="31%">
 </p>
 
-<p align="center"><sub>Home, scan result, disease library, and the app in Telugu. Captured from the web version in demo mode with sample data, not real AI analysis.</sub></p>
+<p align="center"><sub>A scan from photo to result, the disease library, and the app in Telugu. Captured from the web version in demo mode with sample data, not real AI analysis.</sub></p>
 
 ## What you can do
 
