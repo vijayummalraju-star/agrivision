@@ -32,6 +32,7 @@ function reminder(identifier: string, ownerId?: string): Notifications.Notificat
       categoryIdentifier: null,
       threadIdentifier: null,
       sound: null,
+      image: null,
       data: { reminderOwnerId: ownerId },
     },
   };
