@@ -363,6 +363,37 @@ describe('Data API least privilege (PGlite)', () => {
       expect(after.rows).toEqual(before.rows);
     });
 
+    it('has complete Telugu and Hindi text for every seeded entry, without chemical guidance', async () => {
+      const { rows } = await db.query<{
+        common_name: string;
+        translations: Record<string, Record<string, string>>;
+      }>('SELECT common_name, translations FROM public.diseases WHERE verified = true');
+      const fields = ['common_name', 'management_cultural', 'prevention', 'symptoms'];
+      for (const row of rows) {
+        expect([row.common_name, Object.keys(row.translations).sort()]).toEqual([row.common_name, ['hi', 'te']]);
+        for (const [locale, script] of [['te', /[\u0C00-\u0C7F]/], ['hi', /[\u0900-\u097F]/]] as const) {
+          expect(Object.keys(row.translations[locale]).sort()).toEqual(fields);
+          for (const field of fields) expect(row.translations[locale][field]).toMatch(script);
+        }
+      }
+    });
+
+    it('covers sugarcane, pests and nutrient problems', async () => {
+      const total = (where: string) => count(db, `SELECT 1 FROM public.diseases WHERE verified = true AND ${where}`);
+      expect(await total(`'sugarcane' = ANY (crops_affected)`)).toBeGreaterThanOrEqual(3);
+      expect(await total(`category = 'pest'`)).toBeGreaterThanOrEqual(7);
+      expect(await total(`category = 'nutrient'`)).toBeGreaterThanOrEqual(4);
+    });
+
+    it('allows at most two extra photos per scan and lets users write none', async () => {
+      await expect(
+        db.query(`UPDATE public.scans SET extra_paths = ARRAY['a','b','c'] WHERE id = $1`, [scanB]),
+      ).rejects.toThrow(/scans_extra_paths_max/);
+      await expect(
+        as(db, asA, `UPDATE public.scans SET extra_paths = ARRAY['a'] WHERE id = $1`, [scanA]),
+      ).rejects.toThrow(DENIED);
+    });
+
     it('hides entries that have not been reviewed', async () => {
       await db.query(
         `INSERT INTO public.diseases (common_name, symptoms, verified)

@@ -40,7 +40,11 @@ export function useSendMessage() {
   const userId = useAuthStore((s) => s.user?.id);
   const locale = useLocale();
   return useMutation({
-    mutationFn: (params: { message: string; conversationId?: string }) =>
+    mutationFn: (params: {
+      message: string;
+      conversationId?: string;
+      plantContext?: { plantName?: string; crop?: string };
+    }) =>
       sendAssistantMessage({ ...params, locale }),
     onSuccess: (result, variables) => {
       // Show the exchange straight away, then reload the saved messages.

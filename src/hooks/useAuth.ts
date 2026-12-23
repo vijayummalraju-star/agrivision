@@ -16,7 +16,7 @@ import { clearLegacyScanCache, clearUserCache } from '@/src/services/cache';
 import { deleteLocalImage } from '@/src/services/image';
 import { cleanUpReminderOwnership } from '@/src/services/notifications';
 import { useNetwork } from '@/src/hooks/useNetwork';
-import { clearLegacyDraftPhotos, clearOfflineQueue } from '@/src/services/offline';
+import { clearLegacyDraftPhotos, clearOfflineQueue, draftPhotoUris } from '@/src/services/offline';
 import { queryClient } from '@/src/services/queryClient';
 import { useAuthStore } from '@/src/store/authStore';
 import { useOfflineStore } from '@/src/store/offlineStore';
@@ -33,7 +33,7 @@ export async function clearLocalUserData(userId?: string | null): Promise<void> 
   useOfflineStore.getState().reset();
   try {
     const drafts = await clearOfflineQueue(userId ?? undefined);
-    drafts.forEach((draft) => deleteLocalImage(draft.localUri));
+    drafts.flatMap(draftPhotoUris).forEach((uri) => deleteLocalImage(uri));
   } catch {
     // Storage unavailable; nothing more can be done here.
   }
