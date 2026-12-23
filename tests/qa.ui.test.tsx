@@ -54,6 +54,7 @@ jest.mock('@/src/hooks/useDiseases', () => ({
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
+  useLocalSearchParams: () => ({}),
 }));
 
 describe('disease library search', () => {

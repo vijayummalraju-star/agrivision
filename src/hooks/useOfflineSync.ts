@@ -4,6 +4,7 @@ import { useLocale } from '@/src/hooks/useLocale';
 import { useNetwork } from '@/src/hooks/useNetwork';
 import { deleteLocalImage, localImageExists } from '@/src/services/image';
 import {
+  draftPhotoUris,
   getOfflineQueue,
   markOfflineSyncError,
   removeOfflineItem,
@@ -80,9 +81,9 @@ export function useOfflineSync(enabled = true) {
       let uploaded = 0;
       try {
         const queue = await getOfflineQueue(userId);
-        const finish = async (itemId: string, localUri: string) => {
-          await removeOfflineItem(itemId, userId);
-          deleteLocalImage(localUri);
+        const finish = async (item: (typeof queue)[number]) => {
+          await removeOfflineItem(item.id, userId);
+          draftPhotoUris(item).forEach((uri) => deleteLocalImage(uri));
         };
         const hold = async (itemId: string, error: unknown) => {
           await markOfflineSyncError(itemId, errorMessageKey(error, 'errors.scanFailed'));
@@ -100,14 +101,18 @@ export function useOfflineSync(enabled = true) {
               cropType: cropEnglishName(item.cropType) ?? item.cropType,
               locale,
               storagePath: item.storagePath,
+              // An extra photo whose file is gone does not hold back the others.
+              extraPhotos: item.extraPhotos?.filter((photo) => localImageExists(photo.uri)),
+              extraPaths: item.extraPaths,
             },
             {
               signal: abort.signal,
               isCurrent,
-              onUploaded: async (storagePath) => {
+              onUploaded: async (storagePath, extraPaths) => {
                 if (!isCurrent()) return;
                 item.storagePath = storagePath ?? undefined;
-                await setOfflineStoragePath(item.id, storagePath);
+                item.extraPaths = extraPaths;
+                await setOfflineStoragePath(item.id, storagePath, extraPaths);
               },
             },
           );
@@ -117,13 +122,13 @@ export function useOfflineSync(enabled = true) {
           if (item.syncError) continue;
 
           if (!localImageExists(item.localUri)) {
-            await removeOfflineItem(item.id, userId);
+            await finish(item);
             continue;
           }
           try {
             await send(item, item.plantId);
             uploaded += 1;
-            await finish(item.id, item.localUri);
+            await finish(item);
           } catch (error) {
             if (!isCurrent()) break;
             if (error instanceof EdgeFunctionError && error.code === 'CONSENT_REQUIRED') {
@@ -137,13 +142,13 @@ export function useOfflineSync(enabled = true) {
               try {
                 await send(item, undefined);
                 uploaded += 1;
-                await finish(item.id, item.localUri);
+                await finish(item);
               } catch (again) {
                 if (!isCurrent()) break;
                 const second = classifyOfflineScanError(again, false);
                 if (second === 'drop') {
                   uploaded += 1;
-                  await finish(item.id, item.localUri);
+                  await finish(item);
                 } else if (second === 'stop-retrying') {
                   await hold(item.id, again);
                 } else {
@@ -158,7 +163,7 @@ export function useOfflineSync(enabled = true) {
               // The photo reached the server and a failed scan exists; it can be
               // retried from History, so the draft is no longer needed.
               uploaded += 1;
-              await finish(item.id, item.localUri);
+              await finish(item);
               continue;
             }
             if (decision === 'stop-retrying') {

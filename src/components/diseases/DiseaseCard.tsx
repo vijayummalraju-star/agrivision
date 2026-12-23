@@ -3,14 +3,14 @@ import { Card } from '@/src/components/ui/Card';
 import { Text } from '@/src/components/ui/Text';
 import { isCropKey } from '@/src/constants/crops';
 import { useLocale } from '@/src/hooks/useLocale';
-import { localizeDisease } from '@/src/i18n/diseaseText';
+import { localizeDisease } from '@/src/services/diseases';
 import type { Disease } from '@/src/types/database';
 
 type Props = { disease: Disease; onPress?: () => void };
 
-export function DiseaseCard({ disease, onPress }: Props) {
+export function DiseaseCard({ disease: original, onPress }: Props) {
   const { t } = useTranslation();
-  const text = localizeDisease(disease, useLocale());
+  const { disease } = localizeDisease(original, useLocale());
   const crops = disease.crops_affected
     .map((crop) => (isCropKey(crop) ? t(`crops.${crop}`) : crop))
     .join(', ');
@@ -19,15 +19,15 @@ export function DiseaseCard({ disease, onPress }: Props) {
     .join(' · ');
 
   return (
-    <Card onPress={onPress} accessibilityLabel={text.common_name}>
-      <Text variant="subtitle">{text.common_name}</Text>
+    <Card onPress={onPress} accessibilityLabel={disease.common_name}>
+      <Text variant="subtitle">{disease.common_name}</Text>
       {meta ? (
         <Text secondary variant="caption">
           {meta}
         </Text>
       ) : null}
       <Text secondary variant="bodySmall" numberOfLines={2}>
-        {text.symptoms}
+        {disease.symptoms}
       </Text>
     </Card>
   );

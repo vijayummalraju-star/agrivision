@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { openSettings } from 'expo-linking';
 import { useTranslation } from 'react-i18next';
+import { CareHistory } from '@/src/components/reminders/CareHistory';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
 import { EmptyState } from '@/src/components/ui/EmptyState';
@@ -19,6 +20,7 @@ import { useLocale } from '@/src/hooks/useLocale';
 import { useResponsiveWidth } from '@/src/hooks/useResponsiveWidth';
 import { usePlants } from '@/src/hooks/usePlants';
 import {
+  useCareHistory,
   useCompleteReminder,
   useDeleteReminder,
   useNotificationPermission,
@@ -26,7 +28,7 @@ import {
   useScheduledReminderIds,
 } from '@/src/hooks/useReminders';
 import { useTheme } from '@/src/hooks/useTheme';
-import { isScheduledHere } from '@/src/services/reminders';
+import { isDoneToday, isScheduledHere } from '@/src/services/reminders';
 import { useSettingsStore } from '@/src/store/settingsStore';
 import { spacing } from '@/src/theme';
 import type { Reminder } from '@/src/types/database';
@@ -45,7 +47,9 @@ export default function RemindersScreen() {
   const permission = useNotificationPermission();
   const plants = usePlants();
   const remove = useDeleteReminder();
+  const history = useCareHistory();
   const complete = useCompleteReminder();
+  const completeLock = useRef(false);
   const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -84,8 +88,20 @@ export default function RemindersScreen() {
     return t(past ? 'reminders.past' : 'reminders.notOnDevice');
   };
 
+  const markDone = (reminder: Reminder) => {
+    if (completeLock.current) return;
+    completeLock.current = true;
+    setErrorKey(null);
+    complete.mutate(reminder, {
+      onError: (error) => setErrorKey(errorMessageKey(error, 'errors.saveFailed')),
+      onSettled: () => {
+        completeLock.current = false;
+      },
+    });
+  };
+
   const confirmDelete = (reminder: Reminder) => {
-    showAlert(t('reminders.deleteTitle'), t('reminders.deleteBody'), [
+    showAlert(t('reminders.deleteTitle'), t(reminder.completed ? 'reminders.deleteDoneBody' : 'reminders.deleteBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
@@ -107,7 +123,7 @@ export default function RemindersScreen() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.allSettled([reminders.refetch(), scheduled.refetch(), permission.refetch()]);
+    await Promise.allSettled([reminders.refetch(), history.refetch(), scheduled.refetch(), permission.refetch()]);
     setRefreshing(false);
   };
 
@@ -167,6 +183,7 @@ export default function RemindersScreen() {
           </View>
         }
         ListEmptyComponent={empty}
+        ListFooterComponent={<CareHistory onDelete={confirmDelete} />}
         renderItem={({ item }) => {
           const plant = plants.data?.find((p) => p.id === item.plant_id);
           const status = statusText(item);
@@ -184,20 +201,6 @@ export default function RemindersScreen() {
                   ) : null}
                   {status ? <Text variant="caption">{status}</Text> : null}
                 </View>
-                {item.recurrence === 'none' ? (
-                  <IconButton
-                    name="checkmark-circle-outline"
-                    color={colors.primary}
-                    label={t('reminders.doneLabel', { title: item.title })}
-                    disabled={complete.isPending || remove.isPending}
-                    onPress={() => {
-                      setErrorKey(null);
-                      complete.mutate(item, {
-                        onError: (error) => setErrorKey(errorMessageKey(error, 'errors.saveFailed')),
-                      });
-                    }}
-                  />
-                ) : null}
                 <IconButton
                   name="create-outline"
                   color={colors.primary}
@@ -213,6 +216,17 @@ export default function RemindersScreen() {
                   onPress={() => confirmDelete(item)}
                 />
               </View>
+              {isDoneToday(item, history.data ?? []) ? (
+                <Text variant="bodySmall">{t('reminders.doneToday')}</Text>
+              ) : (
+                <Button
+                  title={t('reminders.markDone')}
+                  variant="secondary"
+                  onPress={() => markDone(item)}
+                  loading={complete.isPending && complete.variables?.id === item.id}
+                  disabled={complete.isPending}
+                />
+              )}
             </Card>
             </View>
           );

@@ -222,6 +222,18 @@ export default function HomeTab() {
           {t('home.remindersBody')}
         </Text>
       </Card>
+      <Card onPress={() => pushOnce('/weather')} accessibilityLabel={t('titles.weather')}>
+        <Text variant="subtitle">{t('titles.weather')}</Text>
+        <Text secondary variant="bodySmall">
+          {t('home.weatherBody')}
+        </Text>
+      </Card>
+      <Card onPress={() => pushOnce('/experts')} accessibilityLabel={t('titles.experts')}>
+        <Text variant="subtitle">{t('titles.experts')}</Text>
+        <Text secondary variant="bodySmall">
+          {t('home.expertsBody')}
+        </Text>
+      </Card>
 
       <DisclaimerBanner short />
     </Screen>

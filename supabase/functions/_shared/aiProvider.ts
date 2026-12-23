@@ -15,6 +15,8 @@ export type AiProviderName = "openai" | "gemini";
 export interface MultimodalAnalyzeInput {
   imageBytes: Uint8Array;
   mimeType: string;
+  /** More photos of the same plant. */
+  extraImages?: { bytes: Uint8Array; mimeType: string }[];
   userNotes?: string;
   cropType?: string;
   systemInstruction: string;
@@ -354,8 +356,15 @@ function fence(text: string): string {
 }
 
 /** The user turn: a fixed request plus grower context marked as untrusted data. */
-export function buildAnalyzeUserText(input: { userNotes?: string; cropType?: string }): string {
-  const parts = ["Analyze this plant image for educational health observations."];
+export function buildAnalyzeUserText(
+  input: { userNotes?: string; cropType?: string; extraImages?: unknown[] },
+): string {
+  const photoCount = 1 + (input.extraImages?.length ?? 0);
+  const parts = [
+    photoCount === 1
+      ? "Analyze this plant image for educational health observations."
+      : `Analyze these ${photoCount} images for educational health observations. The grower says they show the same plant from different sides. Give one combined assessment. If they clearly show different plants, say so in uncertaintyNote.`,
+  ];
   const crop = input.cropType ? fence(input.cropType) : "";
   const notes = input.userNotes ? fence(input.userNotes) : "";
   if (crop) {
@@ -371,12 +380,15 @@ export function buildAnalyzeUserText(input: { userNotes?: string; cropType?: str
   return parts.join("\n\n");
 }
 
+function allImages(input: MultimodalAnalyzeInput): { bytes: Uint8Array; mimeType: string }[] {
+  return [{ bytes: input.imageBytes, mimeType: input.mimeType }, ...(input.extraImages ?? [])];
+}
+
 async function analyzeWithOpenAI(
   input: MultimodalAnalyzeInput,
   model: string,
 ): Promise<AnalyzePlantResponse> {
   const apiKey = requireKey("OPENAI_API_KEY");
-  const b64 = bytesToBase64(input.imageBytes);
 
   const body = {
     model,
@@ -386,10 +398,10 @@ async function analyzeWithOpenAI(
         role: "user",
         content: [
           { type: "text", text: buildAnalyzeUserText(input) },
-          {
+          ...allImages(input).map((image) => ({
             type: "image_url",
-            image_url: { url: `data:${input.mimeType};base64,${b64}` },
-          },
+            image_url: { url: `data:${image.mimeType};base64,${bytesToBase64(image.bytes)}` },
+          })),
         ],
       },
     ],
@@ -421,7 +433,6 @@ async function analyzeWithGemini(
   model: string,
 ): Promise<AnalyzePlantResponse> {
   const apiKey = requireKey("GEMINI_API_KEY");
-  const b64 = bytesToBase64(input.imageBytes);
 
   const prompt = `${buildAnalyzeUserText(input)}
 
@@ -441,7 +452,9 @@ ${JSON.stringify(buildAnalyzeJsonSchema())}`;
           role: "user",
           parts: [
             { text: prompt },
-            { inline_data: { mime_type: input.mimeType, data: b64 } },
+            ...allImages(input).map((image) => ({
+              inline_data: { mime_type: image.mimeType, data: bytesToBase64(image.bytes) },
+            })),
           ],
         },
       ],

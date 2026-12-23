@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useLocale } from '@/src/hooks/useLocale';
 import { filterDiseases, loadDiseaseLibrary } from '@/src/services/diseases';
 
 export const diseaseKeys = { library: ['diseases', 'library'] as const };
@@ -21,12 +20,11 @@ export function useDiseaseLibrary() {
 export function useDiseases(filters: { search?: string; crop?: string | null; category?: string | null }) {
   const library = useDiseaseLibrary();
   const { search, crop, category } = filters;
-  const locale = useLocale();
   const all = library.data?.diseases;
 
   const diseases = useMemo(
-    () => (all ? filterDiseases(all, { search, crop, category, locale }) : []),
-    [all, search, crop, category, locale],
+    () => (all ? filterDiseases(all, { search, crop, category }) : []),
+    [all, search, crop, category],
   );
 
   return { ...library, diseases };

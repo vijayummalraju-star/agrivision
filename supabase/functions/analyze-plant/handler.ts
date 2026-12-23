@@ -31,6 +31,8 @@ export interface ScanRecord {
   id: string;
   userId: string;
   storagePath: string;
+  /** Other photos of the same plant, in the order they were taken. */
+  extraPaths: string[];
   status: ScanStatus;
   updatedAt: string;
 }
@@ -68,6 +70,7 @@ export interface ScanStore {
     userId: string;
     plantId: string | null;
     storagePath: string;
+    extraPaths: string[];
     mimeType: string;
     cropType?: string | null;
     userNotes?: string | null;
@@ -98,6 +101,7 @@ export interface AnalyzeDeps {
   analyze(input: {
     imageBytes: Uint8Array;
     mimeType: string;
+    extraImages?: { bytes: Uint8Array; mimeType: string }[];
     userNotes?: string;
     cropType?: string;
     systemInstruction: string;
@@ -107,6 +111,9 @@ export interface AnalyzeDeps {
 
 /** A scan stuck in `processing` longer than this may be retried. */
 export const PROCESSING_STALE_MS = 2 * 60 * 1000;
+
+/** All photos of one scan together. Keeps memory and AI cost of a request bounded. */
+export const MAX_TOTAL_IMAGE_BYTES = 15 * 1024 * 1024;
 
 export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
   const now = deps.now ?? Date.now;
@@ -132,7 +139,13 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
       }
       const { storagePath, scanId, plantId, userNotes, locale } = parsed.data;
 
-      if (!isPathOwnedByUser(storagePath, user.id)) {
+      const requestedExtras = parsed.data.additionalPaths ?? [];
+
+      const requestedPaths = [storagePath, ...requestedExtras];
+      if (new Set(requestedPaths).size !== requestedPaths.length) {
+        return errorResponse("INVALID_REQUEST", 400, "The same photo was sent twice");
+      }
+      if (!requestedPaths.every((path) => isPathOwnedByUser(path, user.id))) {
         throw new AuthError("Storage path does not belong to user", 403);
       }
 
@@ -210,19 +223,30 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
         return errorResponse("PLANT_NOT_FOUND", 404, "Plant not found");
       }
 
-      const image = await deps.store.downloadImage(storagePath);
-      if (!image) {
-        return errorResponse("IMAGE_NOT_FOUND", 404, "Image not found");
+      // An existing scan keeps the photos it was created with.
+      const extraPaths = scan ? scan.extraPaths : requestedExtras;
+      const images: { bytes: Uint8Array; mimeType: string }[] = [];
+      let totalBytes = 0;
+      for (const path of [storagePath, ...extraPaths]) {
+        const file = await deps.store.downloadImage(path);
+        if (!file) {
+          return errorResponse("IMAGE_NOT_FOUND", 404, "Image not found");
+        }
+        // The storage metadata type is not trusted.
+        const mimeType = sniffImageMime(file.bytes);
+        totalBytes += file.bytes.length;
+        if (
+          !mimeType || file.bytes.length > MAX_IMAGE_BYTES || totalBytes > MAX_TOTAL_IMAGE_BYTES
+        ) {
+          return errorResponse(
+            "INVALID_IMAGE",
+            400,
+            "The file is not a supported photo. Use a JPEG, PNG or WebP image under 10 MB.",
+          );
+        }
+        images.push({ bytes: file.bytes, mimeType });
       }
-      // The storage metadata type is not trusted.
-      const resolvedMime = sniffImageMime(image.bytes);
-      if (!resolvedMime || image.bytes.length > MAX_IMAGE_BYTES) {
-        return errorResponse(
-          "INVALID_IMAGE",
-          400,
-          "The file is not a supported photo. Use a JPEG, PNG or WebP image under 10 MB.",
-        );
-      }
+      const [image, ...extraImages] = images;
 
       // Charge only when this request is about to call the model. A cached
       // result, a scan already in progress, a missing plant, a rejected file,
@@ -235,7 +259,8 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
           userId: user.id,
           plantId: plantId ?? null,
           storagePath,
-          mimeType: resolvedMime,
+          extraPaths,
+          mimeType: image.mimeType,
           cropType: cropType || null,
           userNotes: notes || null,
         });
@@ -264,7 +289,8 @@ export function createAnalyzePlantHandler(deps: AnalyzeDeps) {
       try {
         analysis = await deps.analyze({
           imageBytes: image.bytes,
-          mimeType: resolvedMime,
+          mimeType: image.mimeType,
+          extraImages: extraImages.length > 0 ? extraImages : undefined,
           userNotes: notes || undefined,
           cropType: cropType || undefined,
           systemInstruction: PLANT_ANALYSIS_SYSTEM_INSTRUCTION + languageDirective(locale, true),
