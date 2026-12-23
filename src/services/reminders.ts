@@ -83,6 +83,61 @@ export async function createReminder(userId: string, input: ReminderInput): Prom
   }
 }
 
+export const CARE_HISTORY_LIMIT = 50;
+
+/** Finished care tasks, newest first. `updated_at` is when a task was marked as done. */
+export async function listCompletedReminders(userId: string): Promise<Reminder[]> {
+  const { data, error } = await supabase
+    .from('reminders')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('completed', true)
+    .order('updated_at', { ascending: false })
+    .limit(CARE_HISTORY_LIMIT);
+  if (error) throw error;
+  return data ?? [];
+}
+
+/**
+ * Records that the task was done. A one-time reminder is finished and stops
+ * ringing; a repeating one keeps ringing and a finished copy is added.
+ */
+export async function completeReminder(reminder: Reminder): Promise<void> {
+  if (reminder.recurrence !== 'none') {
+    const { error } = await supabase.from('reminders').insert({
+      user_id: reminder.user_id,
+      plant_id: reminder.plant_id,
+      title: reminder.title,
+      body: reminder.body,
+      due_at: new Date().toISOString(),
+      recurrence: 'none',
+      completed: true,
+    });
+    if (error) throw error;
+    return;
+  }
+  const { error } = await supabase
+    .from('reminders')
+    .update({ completed: true, notification_id: null })
+    .eq('id', reminder.id);
+  if (error) throw error;
+  // Only after it was saved, so that a failed save does not silence the reminder.
+  if (reminder.notification_id) await cancelReminder(reminder.notification_id);
+}
+
+/** True when this repeating task was already marked as done on the day of `now`. */
+export function isDoneToday(reminder: Reminder, history: Reminder[], now: Date = new Date()): boolean {
+  return (
+    reminder.recurrence !== 'none' &&
+    history.some(
+      (done) =>
+        done.title === reminder.title &&
+        done.plant_id === reminder.plant_id &&
+        new Date(done.updated_at).toDateString() === now.toDateString(),
+    )
+  );
+}
+
 export async function deleteReminder(reminder: Reminder): Promise<void> {
   if (reminder.notification_id) await cancelReminder(reminder.notification_id);
   const { error } = await supabase.from('reminders').delete().eq('id', reminder.id);

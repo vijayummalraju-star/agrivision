@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { ImagePreview } from '@/src/components/scan/ImagePreview';
 import { openScanTab } from '@/src/components/scan/openScanTab';
 import { ReadScanResult } from '@/src/components/scan/ReadScanResult';
+import { ResultNextSteps } from '@/src/components/scan/ResultNextSteps';
+import { ScanPhoto } from '@/src/components/scan/ScanPhoto';
 import { ResultBody } from '@/src/components/scan/ResultBody';
 import { ScanFeedback } from '@/src/components/scan/ScanFeedback';
 import { Button } from '@/src/components/ui/Button';
@@ -41,6 +43,7 @@ export default function ScanResultScreen() {
     isCurrentScanOwner(s.owner) && s.lastResult?.scanId === id ? s.lastResult : null,
   );
   const localUri = useScanSessionStore((s) => s.pendingUri);
+  const localExtras = useScanSessionStore((s) => s.extraPhotos);
 
   const scan = useScan(scanId);
   const stored = useScanResult(scanId);
@@ -216,6 +219,10 @@ export default function ScanResultScreen() {
 
   if (!analysis) return null;
 
+  const extraPhotos = sessionResult
+    ? localExtras.map((photo) => ({ key: photo.uri, localUri: photo.uri }))
+    : (scanRow?.extra_paths ?? []).map((path) => ({ key: path, storagePath: path }));
+
   return (
     <Screen scroll>
       {isDemo ? <DemoBanner /> : null}
@@ -225,6 +232,18 @@ export default function ScanResultScreen() {
         imageWidth={sessionResult ? photoWidth : undefined}
         imageHeight={sessionResult ? photoHeight : undefined}
       />
+      {extraPhotos.length > 0 ? (
+        <View style={styles.extras}>
+          {extraPhotos.map(({ key: photoKey, ...source }, index) => (
+            <ScanPhoto
+              key={photoKey}
+              {...source}
+              label={t('scan.extraPhotoLabel', { number: index + 2 })}
+              size={112}
+            />
+          ))}
+        </View>
+      ) : null}
       {scanRow ? (
         <Text secondary variant="caption">
           {formatDateTime(scanRow.created_at, locale)}
@@ -233,6 +252,13 @@ export default function ScanResultScreen() {
 
       <ReadScanResult key={id} analysis={analysis} appLocale={locale} isDemo={isDemo} />
       <ResultBody analysis={analysis} />
+      {isDemo ? null : (
+        <ResultNextSteps
+          analysis={analysis}
+          plantId={scanRow?.plant_id}
+          cropType={scanRow?.crop_type}
+        />
+      )}
 
       {actionErrorKey ? <Notice tone="error" message={t(actionErrorKey)} /> : null}
 
@@ -265,4 +291,5 @@ export default function ScanResultScreen() {
 
 const styles = StyleSheet.create({
   actions: { gap: spacing.md },
+  extras: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
 });

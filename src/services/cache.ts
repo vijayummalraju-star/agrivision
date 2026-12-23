@@ -2,8 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
  * Small read-through cache for showing the last known data while offline.
- * Only non-sensitive data belongs here: the public disease library, and short
- * scan summaries that are removed on sign-out (keys under USER_PREFIX).
+ * Only non-sensitive data belongs here: the public disease library, and data
+ * that is removed on sign-out (keys under USER_PREFIX): short scan summaries,
+ * the town chosen for weather and its last forecast.
  */
 const PREFIX = '@agrivision/cache/';
 export const USER_PREFIX = `${PREFIX}user/`;
@@ -12,6 +13,8 @@ type Entry<T> = { savedAt: string; value: T };
 
 export const cacheKeys = {
   diseases: `${PREFIX}diseases`,
+  weatherPlace: (userId: string) => `${USER_PREFIX}${userId}/weather-place`,
+  weather: (userId: string) => `${USER_PREFIX}${userId}/weather`,
   recentScans: (userId: string) => `${USER_PREFIX}${userId}/recent-scan-summaries`,
 };
 

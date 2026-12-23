@@ -14,8 +14,12 @@ export const SUPPORTED_LOCALES = ["en", "te", "hi"] as const;
 export const localeSchema = z.enum(SUPPORTED_LOCALES);
 export type Locale = z.infer<typeof localeSchema>;
 
+/** Photos of the same plant sent with the main one. */
+export const MAX_EXTRA_PHOTOS = 2;
+
 export const analyzePlantRequestSchema = z.object({
   storagePath: z.string().min(3).max(512),
+  additionalPaths: z.array(z.string().min(3).max(512)).max(MAX_EXTRA_PHOTOS).optional(),
   scanId: z.string().uuid().optional(),
   plantId: z.string().uuid().optional(),
   userNotes: z.string().max(2000).optional(),
