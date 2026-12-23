@@ -53,7 +53,7 @@ const TYPED_COLUMNS: Record<string, string[]> = {
   }),
   scan_results: keys<ScanResultRow>()({
     id: true, scan_id: true, schema_version: true, payload: true, model_provider: true,
-    model_name: true, created_at: true,
+    model_name: true, translations: true, created_at: true,
   }),
   diseases: keys<Disease>()({
     id: true, common_name: true, scientific_name: true, category: true, crops_affected: true,
@@ -547,6 +547,56 @@ describe('Supabase migrations + seed (PGlite)', () => {
     it('anon cannot read any objects', async () => {
       const { rows } = await as(db, asAnon, `SELECT name FROM storage.objects`);
       expect(rows).toEqual([]);
+    });
+  });
+
+  describe('per-user photo storage limit', () => {
+    const LIMIT = 200 * 1024 * 1024;
+    const upload = (bucket: string, file: string) =>
+      as(db, asA, 'INSERT INTO storage.objects (bucket_id, name, owner) VALUES ($1, $2, $3)', [
+        bucket, `${USER_A}/${file}`, USER_A,
+      ]);
+    const store = (userId: string, file: string, size: number) =>
+      as(
+        db, asService,
+        `INSERT INTO storage.objects (bucket_id, name, owner, metadata)
+         VALUES ('plant-images', $1, $2, jsonb_build_object('size', $3::bigint))`,
+        [`${userId}/${file}`, userId, size],
+      );
+
+    beforeEach(async () => {
+      await db.query('UPDATE public.profiles SET ai_consent_at = now() WHERE id = $1', [USER_A]);
+    });
+
+    // The database is shared by the whole suite, so leave no files behind.
+    afterEach(async () => {
+      await db.query(
+        `DELETE FROM storage.objects WHERE name LIKE '%/huge.jpg' OR name LIKE $1`,
+        [`${USER_A}/%`],
+      );
+    });
+
+    it('allows uploads below the limit, whatever other users store', async () => {
+      await store(USER_B, 'huge.jpg', LIMIT * 2);
+      await store(USER_A, 'most.jpg', LIMIT - 1);
+      await upload('plant-images', 'last.jpg');
+    });
+
+    it('refuses uploads and overwrites at the limit, in both buckets', async () => {
+      await store(USER_A, 'full.jpg', LIMIT);
+      await expect(upload('plant-images', 'more.jpg')).rejects.toThrow(DENIED);
+      await expect(upload('avatars', 'more.jpg')).rejects.toThrow(DENIED);
+      await expect(
+        as(db, asA, `UPDATE storage.objects SET metadata = '{"size": 1}' WHERE name = $1`, [
+          `${USER_A}/full.jpg`,
+        ]),
+      ).rejects.toThrow(DENIED);
+    });
+
+    it('allows uploads again after photos are deleted', async () => {
+      await store(USER_A, 'full.jpg', LIMIT);
+      await as(db, asA, 'DELETE FROM storage.objects WHERE name = $1', [`${USER_A}/full.jpg`]);
+      await upload('plant-images', 'next.jpg');
     });
   });
 

@@ -8,10 +8,14 @@ import type { AssessmentStatus } from '@/src/types/ai';
 /** `failed` and `pending` describe the scan itself, not the plant. */
 export type BadgeStatus = AssessmentStatus | 'failed' | 'pending';
 
-type Props = { status: BadgeStatus };
+type Props = {
+  status: BadgeStatus;
+  /** Overrides the label when a result is shown in another language. */
+  label?: string;
+};
 
 /** Plain-language outcome of a scan. It never shows a confidence figure. */
-export function AssessmentBadge({ status }: Props) {
+export function AssessmentBadge({ status, label }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const tone =
@@ -27,7 +31,7 @@ export function AssessmentBadge({ status }: Props) {
     <View style={[styles.badge, { borderColor: tone, backgroundColor: colors.surface }]}>
       <View style={[styles.dot, { backgroundColor: tone }]} />
       <Text variant="label" style={styles.label}>
-        {t(`assessment.${status}`)}
+        {label ?? t(`assessment.${status}`)}
       </Text>
     </View>
   );

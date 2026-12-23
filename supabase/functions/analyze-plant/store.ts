@@ -174,6 +174,8 @@ export function createSupabaseScanStore(getAdmin: () => SupabaseClient): ScanSto
         scan_id: scanId,
         schema_version: result.analysis.schemaVersion,
         payload: result.analysis,
+        // Translations of an earlier result must not outlive it.
+        translations: {},
         model_provider: result.provider,
         model_name: result.model,
       }, { onConflict: "scan_id" });

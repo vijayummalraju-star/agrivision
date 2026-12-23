@@ -82,3 +82,6 @@ verify_jwt = false
 
 [functions.delete-account]
 verify_jwt = false
+
+[functions.translate-scan]
+verify_jwt = false

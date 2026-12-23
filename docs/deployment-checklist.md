@@ -93,7 +93,7 @@ To return to demo mode, delete or rename `.env.local`.
    npx supabase login                                # opens your browser — you approve it
    npx supabase link --project-ref YOUR_PROJECT_REF  # asks for the database password
    npx supabase db push --include-seed               # applies all migrations + idempotent disease seed
-   npx supabase functions deploy analyze-plant agricultural-assistant delete-scan delete-account
+   npx supabase functions deploy analyze-plant translate-scan agricultural-assistant delete-scan delete-account
    ```
 4. Set AI secrets on the server (never in the app). Safest: put them in `supabase/functions/.env` (gitignored) and run
    ```powershell
@@ -166,7 +166,7 @@ agent; run it yourself when you are ready.
 ## 5. Mobile / Expo
 
 1. Copy `.env.example` → `.env` and fill values (or keep `EXPO_PUBLIC_DEMO_MODE=true`).
-2. Install Expo Go on Android **or** create a development build (camera plugins may need a dev build depending on SDK/Go support). `app.json` sets Android `allowBackup: false`, blocks `android.permission.RECORD_AUDIO` (`blockedPermissions` + `expo-camera` `recordAudioAndroid: false`), and uses the Android system photo picker without `READ_MEDIA_IMAGES`.
+2. Install Expo Go on Android **or** create a development build (camera plugins may need a dev build depending on SDK/Go support). `app.json` sets Android `allowBackup: false`, blocks `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` and `READ_EXTERNAL_STORAGE` (`blockedPermissions`; `expo-camera` also has `recordAudioAndroid: false`), and uses the Android system photo picker without `READ_MEDIA_IMAGES`. Do not block `WRITE_EXTERNAL_STORAGE`: `expo-image-picker` refuses to open the camera without it on Android 9 and older.
 3. `npm start`, then press `a` for the Android emulator or scan the QR code.
 
 ## 6. EAS Build (optional — needs Expo account)
@@ -186,3 +186,40 @@ agent; run it yourself when you are ready.
 - [ ] Android package name + signing credentials
 - [ ] iOS bundle id + Apple Developer account
 - [ ] Try the in-app “Delete account” button (Settings) on a device — it calls the `delete-account` function but has not been verified on a phone
+
+## Upgrading an existing project to app version 1.2.0
+
+The order matters: the new functions refuse requests until the database is updated.
+
+1. Back up first (see below).
+2. `npx supabase db push`
+3. `npx supabase functions deploy analyze-plant translate-scan agricultural-assistant delete-scan delete-account`
+4. Set daily limits that fit your AI budget (`docs/edge-functions.md`), and a spending limit at the AI provider.
+5. Build and release the app. Use the same Android package name and signing key as v1.1.0; the package in
+   `app.json` (`com.agrivision.ai`) may not be the one the published "AgriVision AI New" build used.
+
+## Backups and going back
+
+- Database: before each migration run `npx supabase db dump -f backup.sql` and
+  `npx supabase db dump --data-only -f backup-data.sql`. Keep both outside the repository, because they hold
+  personal data. Check in the Supabase dashboard whether your plan makes automatic backups.
+- Photos are in Storage and are **not** in a database dump. Copy the buckets separately if you need them.
+- Edge Functions: check out the previous Git tag and deploy again.
+- App: keep every released APK on GitHub Releases. Android does not install an older version over a newer one.
+- Practise a restore once in a separate project; an untested backup may not work.
+
+## Watching for problems
+
+In the SQL editor:
+
+```sql
+select created_at, name, message, screen, fatal, app_version, platform
+from public.app_errors order by created_at desc limit 50;
+
+select * from public.ai_global_daily_usage order by day desc;
+
+-- Optional clean-up
+delete from public.app_errors where created_at < now() - interval '90 days';
+```
+
+Native Android crashes are not in this table; Google Play Console shows them for store builds.

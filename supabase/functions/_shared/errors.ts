@@ -10,6 +10,7 @@ export type ErrorCode =
   | "FORBIDDEN_PATH"
   | "CONSENT_REQUIRED"
   | "RATE_LIMITED"
+  | "DAILY_LIMIT_REACHED"
   | "INVALID_JSON"
   | "INVALID_REQUEST"
   | "PROMPT_REJECTED"
@@ -54,6 +55,7 @@ export class RateLimitError extends Error {
   constructor(
     message: string,
     readonly retryAfterSeconds = 60,
+    readonly code: "RATE_LIMITED" | "DAILY_LIMIT_REACHED" = "RATE_LIMITED",
   ) {
     super(message);
     this.name = "RateLimitError";
@@ -122,7 +124,7 @@ export function knownErrorResponse(err: unknown): Response | null {
     return errorResponse(err.code, err.status, err.message);
   }
   if (err instanceof RateLimitError) {
-    return errorResponse("RATE_LIMITED", 429, err.message, {
+    return errorResponse(err.code, 429, err.message, {
       headers: { "Retry-After": String(err.retryAfterSeconds) },
     });
   }

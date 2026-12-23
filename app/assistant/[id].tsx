@@ -6,6 +6,7 @@ import { DisclaimerBanner } from '@/src/components/ui/DisclaimerBanner';
 import { ErrorState } from '@/src/components/ui/ErrorState';
 import { IconButton } from '@/src/components/ui/IconButton';
 import { LinkText } from '@/src/components/ui/LinkText';
+import { MarkdownText } from '@/src/components/ui/MarkdownText';
 import { Notice } from '@/src/components/ui/Notice';
 import { OfflineBanner } from '@/src/components/ui/OfflineBanner';
 import { Screen } from '@/src/components/ui/Screen';
@@ -120,7 +121,14 @@ export default function ChatScreen() {
           retrying={messages.isFetching}
         />
       ) : null}
-      {!conversationId && !pending ? <Text secondary>{t('assistant.intro')}</Text> : null}
+      {!conversationId && !pending ? (
+        <>
+          <Text secondary>{t('assistant.intro')}</Text>
+          <Text secondary variant="bodySmall">
+            {t('assistant.voiceTip')}
+          </Text>
+        </>
+      ) : null}
     </View>
   );
 
@@ -208,9 +216,11 @@ export default function ChatScreen() {
               <Text variant="caption" secondary>
                 {t(mine ? 'assistant.you' : 'assistant.assistant')}
               </Text>
-              <Text selectable accessibilityLiveRegion={announce ? 'polite' : undefined}>
-                {item.content}
-              </Text>
+              {mine ? (
+                <Text selectable>{item.content}</Text>
+              ) : (
+                <MarkdownText announce={announce}>{item.content}</MarkdownText>
+              )}
               {mine ? null : (
                 <LinkText
                   label={t(readAloud.playingId === item.id ? 'result.stopReading' : 'assistant.listen')}
