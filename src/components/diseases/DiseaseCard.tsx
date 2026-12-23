@@ -2,12 +2,15 @@ import { useTranslation } from 'react-i18next';
 import { Card } from '@/src/components/ui/Card';
 import { Text } from '@/src/components/ui/Text';
 import { isCropKey } from '@/src/constants/crops';
+import { useLocale } from '@/src/hooks/useLocale';
+import { localizeDisease } from '@/src/services/diseases';
 import type { Disease } from '@/src/types/database';
 
 type Props = { disease: Disease; onPress?: () => void };
 
-export function DiseaseCard({ disease, onPress }: Props) {
+export function DiseaseCard({ disease: original, onPress }: Props) {
   const { t } = useTranslation();
+  const { disease } = localizeDisease(original, useLocale());
   const crops = disease.crops_affected
     .map((crop) => (isCropKey(crop) ? t(`crops.${crop}`) : crop))
     .join(', ');
