@@ -55,6 +55,13 @@ function usedKeys(): Map<string, string> {
 }
 
 describe('translations', () => {
+  it('has no Hindi sentence that lost its last letter', () => {
+    // An old bulk edit cut one character before every full stop ("है।" became "ह।").
+    const cut = /(^|\s)(ह|सक|ग|गय|थ|हु|मिल|होग|जाएग|जाएँग|नही|दे|ले|रखे|देखे|चुने|लिखे|पढ़े|पूछे|करे|जवा|सुझा)।/;
+    const broken = Object.entries(flatten(hi)).filter(([, text]) => cut.test(text));
+    expect(broken).toEqual([]);
+  });
+
   it.each(LOCALES)('%s has exactly the same keys as en', (_code, locale) => {
     expect(Object.keys(locale).sort()).toEqual(Object.keys(EN).sort());
   });

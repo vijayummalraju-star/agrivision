@@ -10,14 +10,16 @@ Status legend
   checks, but nobody has tried it on a phone against the live project yet.
 - **Not done** — not implemented.
 
-## Added 23 Dec 2026 (done, not verified on a device or against a live project)
+## Added 23 Dec 2026 (done, not verified on a device)
 
 Next steps on results, reminder completion and care history, voice for assistant replies, Telugu
 and Hindi library drafts, plant timeline and comparison, up to three photos per scan, 13 library
 entries (sugarcane, pests, nutrients), weather tips, expert contacts, and a crop calendar (no
 potato, mango or banana). The live weather service was not reachable from the build environment,
-so only its documented reply format was tested. See the deployment checklist for the order of
-release and the content that still needs review.
+so only its documented reply format was tested. The migration, library content and two
+changed functions are live since 23 Dec 2026; no scan with extra photos has been run there yet. See the
+deployment checklist for the content that still needs review. 183 Hindi texts that had lost their last
+letter were repaired.
 
 ## Checks
 

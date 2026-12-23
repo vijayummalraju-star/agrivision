@@ -145,9 +145,10 @@ agent; run it yourself when you are ready.
       log via `describeError`, and `supabase/config.toml` sets `verify_jwt = false` — see
       `docs/edge-functions.md`):
       `npx supabase functions deploy analyze-plant agricultural-assistant delete-scan delete-account`
-- [ ] **Extra photos and library translations:** apply `20261223090000_scan_photos_and_library_translations.sql`
-      and the new seed with `npx supabase db push --include-seed` **before** redeploying
-      `analyze-plant` and `delete-scan` (they select `scans.extra_paths`), and release the app last.
+- [x] **Extra photos and library translations** (done 23 Dec 2026 on the live project): migration
+      `20261223064221_scan_photos_and_library_translations.sql`, the 13 new library entries, the Telugu
+      and Hindi text, then `delete-scan` and `analyze-plant`. The app build with the new screens is
+      not released yet.
 - [ ] **Content review before public release:** the Telugu and Hindi library text, the 13 newer
       library entries, `src/constants/cropCalendar.ts` and the limits in `weatherTips()` were
       checked against published sources or are general rules of thumb. No native speaker or
