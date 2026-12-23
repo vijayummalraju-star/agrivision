@@ -152,6 +152,7 @@ function RootNavigator() {
         <Stack.Screen name="plants/new" dangerouslySingular options={{ title: t('titles.plantNew') }} />
         <Stack.Screen name="plants/[id]" dangerouslySingular options={{ title: t('titles.plant') }} />
         <Stack.Screen name="plants/edit/[id]" dangerouslySingular options={{ title: t('titles.plantEdit') }} />
+        <Stack.Screen name="plants/timeline/[id]" dangerouslySingular options={{ title: t('titles.timeline') }} />
         <Stack.Screen name="diseases/index" dangerouslySingular options={{ title: t('titles.diseases') }} />
         <Stack.Screen name="diseases/[id]" dangerouslySingular options={{ title: t('titles.disease') }} />
         <Stack.Screen name="assistant/index" dangerouslySingular options={{ title: t('titles.assistant') }} />
@@ -159,6 +160,8 @@ function RootNavigator() {
         <Stack.Screen name="reminders/index" dangerouslySingular options={{ title: t('titles.reminders') }} />
         <Stack.Screen name="reminders/new" dangerouslySingular options={{ title: t('titles.reminderNew') }} />
         <Stack.Screen name="reminders/edit/[id]" dangerouslySingular options={{ title: t('titles.reminderEdit') }} />
+        <Stack.Screen name="weather/index" dangerouslySingular options={{ title: t('titles.weather') }} />
+        <Stack.Screen name="experts/index" dangerouslySingular options={{ title: t('titles.experts') }} />
         <Stack.Screen name="settings/index" dangerouslySingular options={{ title: t('titles.settings') }} />
         <Stack.Screen name="settings/edit-profile" dangerouslySingular options={{ title: t('titles.editProfile') }} />
         <Stack.Screen name="settings/change-password" dangerouslySingular options={{ title: t('titles.changePassword') }} />
