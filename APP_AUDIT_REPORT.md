@@ -1,5 +1,7 @@
 # AgriVision AI — independent audit
 
+> **Historical report from November 2026.** Parts are out of date (for example, Google sign-in, profile photos and CI now exist). See the README and `docs/` for the current state.
+
 Date: 19 Nov 2026. Machine: Windows, PowerShell, repo `C:\Users\yashwitha\agri`.
 This pass read the source and re-ran the checks below. It did not treat the previous write-up in this file as evidence. It did not commit, push, deploy, or write to a live database.
 

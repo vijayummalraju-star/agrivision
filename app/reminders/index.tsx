@@ -27,8 +27,8 @@ import {
   useReminders,
   useScheduledReminderIds,
 } from '@/src/hooks/useReminders';
-import { isDoneToday } from '@/src/services/reminders';
 import { useTheme } from '@/src/hooks/useTheme';
+import { isDoneToday, isScheduledHere } from '@/src/services/reminders';
 import { useSettingsStore } from '@/src/store/settingsStore';
 import { spacing } from '@/src/theme';
 import type { Reminder } from '@/src/types/database';
@@ -83,7 +83,7 @@ export default function RemindersScreen() {
   /** Explains a reminder that will not ring on this phone, if that is the case. */
   const statusText = (reminder: Reminder) => {
     if (!scheduledIds) return null;
-    if (reminder.notification_id && scheduledIds.has(reminder.notification_id)) return null;
+    if (isScheduledHere(reminder, scheduledIds)) return null;
     const past = reminder.recurrence === 'none' && new Date(reminder.due_at).getTime() <= openedAt;
     return t(past ? 'reminders.past' : 'reminders.notOnDevice');
   };
@@ -201,6 +201,13 @@ export default function RemindersScreen() {
                   ) : null}
                   {status ? <Text variant="caption">{status}</Text> : null}
                 </View>
+                <IconButton
+                  name="create-outline"
+                  color={colors.primary}
+                  label={t('reminders.editLabel', { title: item.title })}
+                  disabled={!notificationsEnabled}
+                  onPress={() => pushOnce(`/reminders/edit/${item.id}`)}
+                />
                 <IconButton
                   name="trash-outline"
                   color={colors.error}

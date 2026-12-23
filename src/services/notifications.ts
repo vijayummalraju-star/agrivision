@@ -74,6 +74,8 @@ export async function scheduleLocalReminder(params: {
   body: string;
   when: Date;
   recurrence: ReminderRecurrence;
+  /** Scheduling again with the same identifier replaces the earlier notification. */
+  identifier?: string;
 }, ensureCurrentAccount: () => void): Promise<string | null> {
   const allowed = await ensureNotificationPermissions();
   if (!allowed) return null;
@@ -87,6 +89,7 @@ export async function scheduleLocalReminder(params: {
 
   ensureCurrentAccount();
   return scheduleNotificationAsync({
+    ...(params.identifier ? { identifier: params.identifier } : {}),
     content: { title: params.title, body: params.body, data: { reminderOwnerId: params.ownerId } },
     trigger: buildTrigger(params.when, params.recurrence),
   });
