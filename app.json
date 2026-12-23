@@ -78,7 +78,8 @@
           "color": "#2E7D32"
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true
