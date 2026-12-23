@@ -187,8 +187,9 @@ The order matters: the new functions refuse requests until the database is updat
 2. `npx supabase db push`
 3. `npx supabase functions deploy analyze-plant translate-scan agricultural-assistant delete-scan delete-account`
 4. Set daily limits that fit your AI budget (`docs/edge-functions.md`), and a spending limit at the AI provider.
-5. Build and release the app. Use the same Android package name and signing key as v1.1.0; the package in
-   `app.json` (`com.agrivision.ai`) may not be the one the published "AgriVision AI New" build used.
+5. Build and release the app with the package in `app.json` (`com.agrivision.ai.next`) and the same signing key as
+   v1.1.0 and v1.2.0. Raise `version` and `android.versionCode` for every release (v1.2.0 is 3, so the next is 4);
+   EAS builds keep their own version number (`appVersionSource` in `eas.json`), which must also be above 3.
 
 ## Backups and going back
 
