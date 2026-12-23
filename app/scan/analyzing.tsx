@@ -80,19 +80,26 @@ export default function AnalyzingScreen() {
           mimeType: session.mimeType ?? undefined,
           width: session.width ?? undefined,
           height: session.height ?? undefined,
+          extraPhotos: session.extraPhotos.map((photo) => ({
+            uri: photo.uri,
+            mimeType: photo.mimeType ?? undefined,
+            width: photo.width ?? undefined,
+            height: photo.height ?? undefined,
+          })),
           plantId: session.plantId ?? undefined,
           userNotes: session.userNotes,
           // The AI is given the English crop name.
           cropType: cropEnglishName(session.cropType),
           locale,
           storagePath: session.uploadedPath ?? undefined,
+          extraPaths: session.uploadedExtraPaths,
         },
         {
           onStage: setStage,
           signal: abort.signal,
           isCurrent,
-          onUploaded: (path) => {
-            if (isCurrent()) useScanSessionStore.getState().setUploadedPath(path);
+          onUploaded: (path, extraPaths) => {
+            if (isCurrent()) useScanSessionStore.getState().setUploadedPath(path, extraPaths);
           },
         },
       );

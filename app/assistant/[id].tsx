@@ -5,13 +5,17 @@ import { useTranslation } from 'react-i18next';
 import { DisclaimerBanner } from '@/src/components/ui/DisclaimerBanner';
 import { ErrorState } from '@/src/components/ui/ErrorState';
 import { IconButton } from '@/src/components/ui/IconButton';
+import { LinkText } from '@/src/components/ui/LinkText';
 import { Notice } from '@/src/components/ui/Notice';
 import { OfflineBanner } from '@/src/components/ui/OfflineBanner';
 import { Screen } from '@/src/components/ui/Screen';
 import { Text } from '@/src/components/ui/Text';
 import { TextInput } from '@/src/components/ui/TextInput';
+import { replySpeechLines, speechLocaleFromScript } from '@/src/components/scan/resultSpeech';
 import { useMessages, useSendMessage } from '@/src/hooks/useAssistant';
+import { useLocale } from '@/src/hooks/useLocale';
 import { useNetwork } from '@/src/hooks/useNetwork';
+import { useReadAloud } from '@/src/hooks/useReadAloud';
 import { useResponsiveWidth } from '@/src/hooks/useResponsiveWidth';
 import { useTheme } from '@/src/hooks/useTheme';
 import { radius, spacing } from '@/src/theme';
@@ -21,20 +25,41 @@ import { errorMessageKey } from '@/src/utils/errors';
 /** Same limit as the agricultural-assistant function. */
 const MAX_MESSAGE = 4000;
 
+const firstParam = (value: string | string[] | undefined) =>
+  Array.isArray(value) ? value[0] : value;
+
 type Row = Pick<ChatMessage, 'id' | 'role' | 'content'>;
 
 /** One conversation. The route id is "new" until the first message is sent. */
 export default function ChatScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const locale = useLocale();
   const { windowHeight } = useResponsiveWidth();
   const { isConnected } = useNetwork();
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{
+    id: string;
+    plantName?: string;
+    crop?: string;
+    issue?: string;
+  }>();
   const routeId = Array.isArray(params.id) ? params.id[0] : params.id;
   const [conversationId, setConversationId] = useState<string | undefined>(
     routeId && routeId !== 'new' ? routeId : undefined,
   );
-  const [input, setInput] = useState('');
+  // Set when the chat was opened from a scan result. The question can be edited
+  // and nothing is sent until the user presses send.
+  const plantName = firstParam(params.plantName)?.slice(0, 200);
+  const crop = firstParam(params.crop)?.slice(0, 100);
+  const issue = firstParam(params.issue)?.slice(0, 200);
+  const [input, setInput] = useState(() =>
+    issue
+      ? t('assistant.askAboutIssue', { issue })
+      : plantName
+        ? t('assistant.askAboutPlant', { plant: plantName })
+        : '',
+  );
+  const readAloud = useReadAloud();
   const [pending, setPending] = useState<string | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const listRef = useRef<FlatList<Row>>(null);
@@ -54,7 +79,11 @@ export default function ChatScreen() {
     setPending(text);
     setErrorKey(null);
     sendMessage.mutate(
-      { message: text, conversationId },
+      {
+        message: text,
+        conversationId,
+        ...(plantName || crop ? { plantContext: { plantName, crop } } : {}),
+      },
       {
         onSuccess: (result) => {
           setConversationId(result.conversationId);
@@ -182,6 +211,20 @@ export default function ChatScreen() {
               <Text selectable accessibilityLiveRegion={announce ? 'polite' : undefined}>
                 {item.content}
               </Text>
+              {mine ? null : (
+                <LinkText
+                  label={t(readAloud.playingId === item.id ? 'result.stopReading' : 'assistant.listen')}
+                  onPress={() =>
+                    void readAloud.toggle(item.id, () => ({
+                      locale: speechLocaleFromScript(item.content, locale),
+                      lines: replySpeechLines(item.content),
+                    }))
+                  }
+                />
+              )}
+              {readAloud.error?.id === item.id ? (
+                <Notice tone="error" message={t(`assistant.${readAloud.error.reason}`)} />
+              ) : null}
             </View>
           );
         }}

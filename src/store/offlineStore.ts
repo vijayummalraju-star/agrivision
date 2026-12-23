@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { deleteLocalImage } from '@/src/services/image';
-import { getOfflineQueue, removeOfflineItem, type OfflineQueueItem } from '@/src/services/offline';
+import { draftPhotoUris, getOfflineQueue, removeOfflineItem, type OfflineQueueItem } from '@/src/services/offline';
 
 import { useAuthStore } from '@/src/store/authStore';
 
@@ -33,7 +33,7 @@ export const useOfflineStore = create<OfflineState>((set, get) => ({
     const owned = get().queue.find((draft) => draft.id === item.id && draft.userId === item.userId);
     if (!owned) return;
     await removeOfflineItem(owned.id, owned.userId);
-    deleteLocalImage(owned.localUri);
+    draftPhotoUris(owned).forEach((uri) => deleteLocalImage(uri));
     await get().refreshQueue(owned.userId);
   },
   setSyncing: (syncing) => set({ syncing }),

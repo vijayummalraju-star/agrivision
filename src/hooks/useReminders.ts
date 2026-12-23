@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getScheduledReminderIds, hasNotificationPermission } from '@/src/services/notifications';
 import {
+  completeReminder,
   createReminder,
   deleteReminder,
+  listCompletedReminders,
   listReminders,
   type ReminderInput,
 } from '@/src/services/reminders';
@@ -12,6 +14,7 @@ import type { Reminder } from '@/src/types/database';
 export const reminderKeys = {
   all: ['reminders'] as const,
   list: (userId: string | undefined) => ['reminders', 'list', userId] as const,
+  history: (userId: string | undefined) => ['reminders', 'history', userId] as const,
   scheduled: (userId: string | undefined) => ['reminders', 'scheduled', userId] as const,
   permission: ['reminders', 'permission'] as const,
 };
@@ -21,6 +24,15 @@ export function useReminders() {
   return useQuery({
     queryKey: reminderKeys.list(userId),
     queryFn: () => listReminders(userId!),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useCareHistory() {
+  const userId = useAuthStore((s) => s.user?.id);
+  return useQuery({
+    queryKey: reminderKeys.history(userId),
+    queryFn: () => listCompletedReminders(userId!),
     enabled: Boolean(userId),
   });
 }
@@ -55,6 +67,15 @@ export function useCreateReminder() {
       return createReminder(userId, input);
     },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: reminderKeys.all }),
+  });
+}
+
+export function useCompleteReminder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (reminder: Reminder) => completeReminder(reminder),
+    // Awaited, so the button stays busy until the list shows the change.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: reminderKeys.all }),
   });
 }
 

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { APP_CONFIG } from '@/src/constants/config';
 import { clearOrphanDraftPhotos } from '@/src/services/image';
+import type { LocalPhoto } from '@/src/services/scans';
 
 /** A scan the user asked for while offline. It is sent when a connection returns. */
 export type OfflineQueueItem = {
@@ -18,9 +19,18 @@ export type OfflineQueueItem = {
   createdAt: string;
   /** Storage path of an earlier upload of this draft, sent again so no second scan is made. */
   storagePath?: string;
+  /** More photos of the same plant, also copied into app storage. */
+  extraPhotos?: LocalPhoto[];
+  /** Storage paths of the extra photos from that same upload. */
+  extraPaths?: string[];
   /** i18n key set when this draft cannot be sent again as it is. */
   syncError?: string;
 };
+
+/** Every photo file that belongs to a draft. */
+export function draftPhotoUris(item: OfflineQueueItem): string[] {
+  return [item.localUri, ...(item.extraPhotos ?? []).map((photo) => photo.uri)];
+}
 
 export const MAX_OFFLINE_ITEMS = 10;
 
@@ -55,7 +65,7 @@ function updateQueue<T>(operation: () => Promise<T>): Promise<T> {
 export function clearLegacyDraftPhotos(): Promise<void> {
   return updateQueue(async () => {
     const queue = await readQueue();
-    clearOrphanDraftPhotos(new Set(queue.map((item) => item.localUri)));
+    clearOrphanDraftPhotos(new Set(queue.flatMap(draftPhotoUris)));
   });
 }
 
@@ -97,11 +107,17 @@ export async function markOfflineSyncError(id: string, errorKey: string): Promis
   });
 }
 
-export async function setOfflineStoragePath(id: string, storagePath: string | null): Promise<void> {
+export async function setOfflineStoragePath(
+  id: string,
+  storagePath: string | null,
+  extraPaths?: string[],
+): Promise<void> {
   await updateQueue(async () => {
     const queue = await readQueue();
     await writeQueue(
-      queue.map((item) => (item.id === id ? { ...item, storagePath: storagePath ?? undefined } : item)),
+      queue.map((item) =>
+        item.id === id ? { ...item, storagePath: storagePath ?? undefined, extraPaths } : item,
+      ),
     );
   });
 }

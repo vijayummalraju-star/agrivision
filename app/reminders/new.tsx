@@ -22,20 +22,24 @@ import { formatDateTime } from '@/src/utils/format';
 
 const KINDS: ReminderKind[] = ['inspect', 'water', 'rescan', 'care'];
 const RECURRENCES: ReminderRecurrence[] = ['none', 'daily', 'weekly'];
-const START_DAYS = ['1', '3', '7'] as const;
+const START_DAYS = ['1', '3', '5', '7'] as const;
 const HOURS = ['7', '12', '18'] as const;
 
 export default function NewReminderScreen() {
   const { t } = useTranslation();
   const locale = useLocale();
-  const params = useLocalSearchParams<{ plantId?: string }>();
+  const params = useLocalSearchParams<{ plantId?: string; kind?: string; days?: string }>();
   const plants = usePlants();
   const create = useCreateReminder();
   const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
 
-  const [kind, setKind] = useState<ReminderKind>('inspect');
+  const [kind, setKind] = useState<ReminderKind>(
+    () => KINDS.find((value) => value === params.kind) ?? 'inspect',
+  );
   const [recurrence, setRecurrence] = useState<ReminderRecurrence>('none');
-  const [startDays, setStartDays] = useState<(typeof START_DAYS)[number]>('1');
+  const [startDays, setStartDays] = useState<(typeof START_DAYS)[number]>(
+    () => START_DAYS.find((value) => value === params.days) ?? '1',
+  );
   const [hour, setHour] = useState<(typeof HOURS)[number]>('7');
   const initialPlantId = Array.isArray(params.plantId) ? params.plantId[0] : params.plantId;
   const [plantId, setPlantId] = useState<string | null>(initialPlantId ? initialPlantId : null);

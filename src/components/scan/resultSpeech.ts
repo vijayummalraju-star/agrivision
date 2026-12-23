@@ -18,10 +18,29 @@ export function getResultSpeechLocale(
     analysis.educationalNotes,
     ...analysis.careSuggestions,
   ].join(' ');
+  return speechLocaleFromScript(text, appLocale);
+}
+
+/** The language a text is written in, judged by its script. */
+export function speechLocaleFromScript(text: string, fallback: LocaleCode): LocaleCode {
   const telugu = text.match(/[\u0C00-\u0C7F]/g)?.length ?? 0;
   const hindi = text.match(/[\u0900-\u097F]/g)?.length ?? 0;
   if (telugu || hindi) return telugu >= hindi ? 'te' : 'hi';
-  return /[a-z]/i.test(text) ? 'en' : appLocale;
+  return /[a-z]/i.test(text) ? 'en' : fallback;
+}
+
+/** An assistant reply as spoken lines, without Markdown symbols and link targets. */
+export function replySpeechLines(reply: string): string[] {
+  return reply
+    .split(/\n+/)
+    .map((line) =>
+      line
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/^\s*(?:[-*+•]|#{1,6}|>)\s+/, '')
+        .replace(/[*`#|]|__/g, '')
+        .trim(),
+    )
+    .filter((line) => line && !/^[-_=:\s]+$/.test(line));
 }
 
 export function makeResultSpeech(

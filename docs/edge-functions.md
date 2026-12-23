@@ -59,8 +59,14 @@ The app reads `code` through `src/services/functionErrors.ts` (`EdgeFunctionErro
 Request (`supabase/functions/_shared/schemas.ts` → `analyzePlantRequestSchema`):
 
 ```json
-{ "storagePath": "<uid>/<file>.jpg", "scanId": "uuid?", "plantId": "uuid?", "userNotes": "string? (≤2000, trimmed to 500)", "cropType": "string? (≤60)", "locale": "en|te|hi?" }
+{ "storagePath": "<uid>/<file>.jpg", "additionalPaths": ["<uid>/<file2>.jpg"], "scanId": "uuid?", "plantId": "uuid?", "userNotes": "string? (≤2000, trimmed to 500)", "cropType": "string? (≤60)", "locale": "en|te|hi?" }
 ```
+
+`additionalPaths` (optional, at most 2) are more photos of the same plant. Each must be in the
+caller's folder and different from the others; the photos together may be at most 15 MB. They are
+stored in `scans.extra_paths`, and a retry uses the stored list, not the request. A scan counts
+once against the rate limit however many photos it has, but every photo is sent to the AI
+provider, so a three-photo scan can cost up to about three times as much image input.
 
 `locale` selects the language of the AI's reply; any other value is `400 INVALID_REQUEST`.
 `cropType` is the English crop name and goes through the same prompt filter as the notes.
@@ -114,7 +120,7 @@ Supabase (cloud and `supabase functions serve`).
 
 ## Deletion
 
-- `delete-scan` removes the image with the Storage API only when that path is inside the
+- `delete-scan` removes every photo of the scan (`storage_path` and `extra_paths`) with the Storage API only when its path is inside the
   caller's own folder and passes the same segment checks as `analyze-plant`. A stored path
   that points anywhere else is left untouched (so a forged row cannot delete another
   person's photo) and the scan row is still redacted. It then calls `delete_scan_cascade`
