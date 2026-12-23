@@ -145,6 +145,18 @@ agent; run it yourself when you are ready.
       log via `describeError`, and `supabase/config.toml` sets `verify_jwt = false` — see
       `docs/edge-functions.md`):
       `npx supabase functions deploy analyze-plant agricultural-assistant delete-scan delete-account`
+- [x] **Extra photos and library translations** (done 23 Dec 2026 on the live project): migration
+      `20261223064221_scan_photos_and_library_translations.sql`, the 13 new library entries, the Telugu
+      and Hindi text, then `delete-scan` and `analyze-plant`. The app build with the new screens is
+      not released yet.
+- [ ] **Content review before public release:** the Telugu and Hindi library text, the 13 newer
+      library entries, `src/constants/cropCalendar.ts` and the limits in `weatherTips()` were
+      checked against published sources or are general rules of thumb. No native speaker or
+      agronomist has reviewed them.
+- [ ] **Weather service (owner decision):** forecasts come from Open-Meteo's free service, which is
+      for non-commercial use (https://open-meteo.com/en/terms). A commercial release may need their paid
+      plan; do not buy it without the owner's approval.
+- [ ] Check the helpline number and hours in `src/constants/expertHelp.ts` and the `experts.*` texts.
 - [ ] **Redirect URLs** from step 5 above.
 - [ ] After deploying, check once that a call without a token is refused: each function must
       answer `401` with `"code":"UNAUTHORIZED"`.

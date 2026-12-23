@@ -544,3 +544,33 @@ Deno.test("languageDirective names the requested language and defaults to Englis
   assert(languageDirective("te", false).includes("Telugu"));
   assert(languageDirective(undefined, true).includes("English"));
 });
+
+Deno.test("extra photos reach both providers as separate images", async () => {
+  const input = {
+    ...IMAGE,
+    extraImages: [{ bytes: new Uint8Array([9, 9]), mimeType: "image/png" }],
+  };
+  assert(buildAnalyzeUserText(input).includes("these 2 images"));
+  assert(buildAnalyzeUserText({}).includes("this plant image"));
+
+  await withEnv(
+    { AI_PROVIDER: "openai", OPENAI_API_KEY: FAKE_KEY },
+    () => Promise.resolve(openAiReply(read("possible-issue.json"))),
+    async (calls) => {
+      await analyzePlantImage(input);
+      const content = JSON.parse(String(calls[0].init.body)).messages[1].content;
+      assertEquals(content.map((part: { type: string }) => part.type), ["text", "image_url", "image_url"]);
+      assert(content[2].image_url.url.startsWith("data:image/png;base64,"));
+    },
+  );
+  await withEnv(
+    { AI_PROVIDER: "gemini", GEMINI_API_KEY: FAKE_KEY },
+    () => Promise.resolve(geminiReply(read("possible-issue.json"))),
+    async (calls) => {
+      await analyzePlantImage(input);
+      const parts = JSON.parse(String(calls[0].init.body)).contents[0].parts;
+      assertEquals(parts.length, 3);
+      assertEquals(parts[2].inline_data.mime_type, "image/png");
+    },
+  );
+});

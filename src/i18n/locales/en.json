@@ -31,6 +31,9 @@
     "terms": "Terms of use",
     "about": "About",
     "notFound": "Not found",
+    "timeline": "Plant timeline",
+    "weather": "Weather tips",
+    "experts": "Get expert help",
     "reminderEdit": "Edit reminder"
   },
   "common": {
@@ -127,7 +130,6 @@
     "rateLimited": "Too many requests. Please wait a while and try again.",
     "invalidRequest": "The request was not accepted. Please try again.",
     "promptRejected": "That text could not be used. Please describe the plant problem in simple words.",
-    "photoStorageFull": "The photo could not be uploaded. Your photo storage may be full. Delete some old scans and try again.",
     "imageMissing": "The photo could not be found on the server. Please take it again.",
     "imageType": "This file is not a supported photo. Use a JPEG, PNG or WebP image.",
     "imageTooLarge": "This photo is too large. Choose a smaller photo.",
@@ -152,6 +154,9 @@
     "scanCancelled": "The scan was cancelled.",
     "offlineQueueFull": "Too many photos are waiting to be sent. Connect to the internet or discard some.",
     "notificationsDenied": "Notifications are turned off for this app.",
+    "weatherUnavailable": "The weather service could not be reached. Try again later.",
+    "openFailed": "This could not be opened on your phone.",
+    "photoStorageFull": "The photo could not be uploaded. Your photo storage may be full. Delete some old scans and try again.",
     "translationFailed": "The result could not be translated. Please try again.",
     "dailyLimit": "Today’s limit has been reached. Please try again tomorrow."
   },
@@ -194,7 +199,7 @@
   "disclaimer": {
     "short": "Educational guidance only, not a laboratory diagnosis.",
     "educational": "AgriVision AI gives educational guidance only. It is not a laboratory diagnosis and may be wrong. For serious or spreading problems, consult a local agricultural officer or plant health expert.",
-    "resultFooter": "This assessment was produced by AI from one photo and may be wrong. Confirm with a local agricultural expert before treating your crop."
+    "resultFooter": "This assessment was produced by AI from photos only and may be wrong. Confirm with a local agricultural expert before treating your crop."
   },
   "demo": {
     "title": "Demo mode",
@@ -243,7 +248,13 @@
       "analyzing": "Analysing the plant"
     },
     "keepOpen": "Please keep the app open. This can take up to a minute.",
-    "cancelNote": "If you cancel now, the scan may still finish and appear in your history."
+    "cancelNote": "If you cancel now, the scan may still finish and appear in your history.",
+    "extraTitle": "More photos of this plant (optional)",
+    "extraBody": "You can add up to two more, for example the underside of a leaf or the whole plant. All photos must show the same plant.",
+    "extraCamera": "Take another photo",
+    "extraGallery": "Add from gallery",
+    "extraPhotoLabel": "Photo {{number}} of the plant",
+    "extraRemove": "Remove photo {{number}}"
   },
   "consent": {
     "title": "Before your first scan",
@@ -270,7 +281,9 @@
     "assistantTitle": "Ask the plant assistant",
     "assistantBody": "Ask general questions about plant care.",
     "remindersTitle": "Reminders",
-    "remindersBody": "Remember to inspect, water or re-scan."
+    "remindersBody": "Remember to inspect, water or re-scan.",
+    "weatherBody": "See the forecast for your town and what to check on your plants.",
+    "expertsBody": "Phone the farmers’ helpline or find a farm science centre."
   },
   "tips": {
     "0": "Look at your plants at least once a week. Check both sides of the leaves, where problems often start.",
@@ -356,6 +369,7 @@
   },
   "diseases": {
     "offlineCopy": "Showing the copy saved on this phone on {{date}}.",
+    "englishOnly": "This entry is currently available in English only.",
     "searchLabel": "Search the library",
     "searchPlaceholder": "Search by name or symptom",
     "cropFilter": "Crop",
@@ -370,7 +384,10 @@
     "chemical": "Chemical control",
     "chemicalCaution": "This is general information, not a recommendation. Rules and approved products differ by region. Ask a local agricultural officer and always follow the product label.",
     "sources": "Sources to consult",
-    "translationNote": "Library text in Telugu and Hindi is a translation. Confirm important steps with a local agricultural officer."
+    "translationDraft": "The translation is a draft that an expert has not reviewed yet. Compare it with the English text before you act.",
+    "showEnglish": "Show English",
+    "showTranslation": "Show translation",
+    "chemicalEnglish": "Kept in English until an expert has reviewed a translation."
   },
   "result": {
     "listen": "Listen to scan result",
@@ -411,6 +428,11 @@
     "retry": "Analyse again",
     "share": "Share summary",
     "delete": "Delete this scan",
+    "nextTitle": "What you can do next",
+    "relatedTitle": "Related reading",
+    "relatedNote": "Library entries with a similar name. They do not confirm that your plant has this problem.",
+    "askAssistant": "Ask the assistant about this",
+    "remindRescan": "Remind me to scan again in 5 days",
     "languageLabel": "Read this result in",
     "translating": "Translating the result…",
     "translatedNote": "This is an AI translation. If something is unclear, check the original language.",
@@ -453,6 +475,11 @@
     "inputLabel": "Your question",
     "placeholder": "Type your question",
     "send": "Send",
+    "listen": "Listen",
+    "voiceUnavailable": "A voice for this language is unavailable. Install it in your device’s text-to-speech settings and try again.",
+    "speechFailed": "The answer could not be read aloud. Check your device’s text-to-speech settings and try again.",
+    "askAboutIssue": "A photo scan of my plant mentioned a possible issue: {{issue}}. What should I check on the plant, and how can I care for it?",
+    "askAboutPlant": "How do I keep this plant healthy: {{plant}}?",
     "voiceTip": "Tip: to speak instead of typing, tap the microphone on your keyboard."
   },
   "reminders": {
@@ -498,6 +525,7 @@
     "start": {
       "1": "Tomorrow",
       "3": "In 3 days",
+      "5": "In 5 days",
       "7": "In 1 week"
     },
     "timeLabel": "Time of day",
@@ -512,8 +540,13 @@
       "daily": "Every day",
       "weekly": "Every week"
     },
+    "markDone": "Mark as done",
+    "doneToday": "Done today",
+    "doneAt": "Done: {{when}}",
+    "historyTitle": "Care history",
+    "historyEmpty": "Tasks you mark as done appear here.",
+    "deleteDoneBody": "It will be removed from your care history.",
     "editLabel": "Edit reminder: {{title}}",
-    "doneLabel": "Mark as done: {{title}}",
     "notFound": "This reminder was not found. It may have been deleted."
   },
   "profile": {
@@ -590,7 +623,7 @@
       "s3Title": "Where information is kept",
       "s3Body": "Account information, photos and results are stored with our hosting provider, Supabase. Photos are kept in private storage that only your account can open. On your phone the app keeps your sign-in, your settings, photos waiting to be sent and a saved copy of some information for offline use.",
       "s4Title": "What we do not do",
-      "s4Body": "We do not sell your information. We do not show advertising. We do not ask for your location or your contacts.",
+      "s4Body": "We do not sell your information. We do not show advertising. We do not use your phone’s location or your contacts. If you choose a town for weather tips, the name you search for and the approximate position of that town are sent to the weather service Open-Meteo, and the town is saved only on your phone until you remove it or sign out.",
       "s5Title": "Notifications",
       "s5Body": "Reminders are scheduled on your phone only. You can turn them off in Settings or in your phone settings at any time.",
       "s6Title": "Deleting your information",
@@ -617,7 +650,7 @@
       "s1Title": "What the app does",
       "s1Body": "AgriVision AI helps you look after plants. Photograph a plant to get an educational assessment of possible issues, keep a history for each plant, set reminders and read about common plant problems.",
       "s2Title": "How assessments are made",
-      "s2Body": "An AI model looks at your photo and notes and describes what may be happening. It sees only one photo and can be wrong, so the app never shows a certainty score.",
+      "s2Body": "An AI model looks at your photos and notes and describes what may be happening. It sees only those photos and can be wrong, so the app never shows a certainty score.",
       "s3Title": "When to get help",
       "s3Body": "If a problem is serious, spreading quickly or affecting your income, contact a local agricultural officer or plant health expert."
     }
@@ -625,5 +658,142 @@
   "shell": {
     "errorTitle": "Something went wrong",
     "errorBody": "This screen could not be shown. Please try again."
+  },
+  "timeline": {
+    "open": "Timeline",
+    "intro": "Finished scans of this plant, newest first. Choose two to compare them.",
+    "empty": "No finished scans of this plant yet.",
+    "select": "Compare the scan of {{date}}",
+    "compareTitle": "Side by side",
+    "earlier": "Earlier",
+    "later": "Later",
+    "compareNote": "Each scan was assessed on its own. Light, distance and angle also change how a plant looks, so a difference does not prove that it got better or worse.",
+    "photoLabel": "Photo of the plant from {{date}}"
+  },
+  "experts": {
+    "find": "Find expert help",
+    "intro": "This app cannot confirm what is wrong with a plant. These public services in India can help you.",
+    "kccTitle": "Kisan Call Centre",
+    "kccBody": "Free government helpline for farmers, every day from 6 AM to 10 PM. Ask to speak in your own language.",
+    "kccCall": "Call",
+    "kvkTitle": "Krishi Vigyan Kendra",
+    "kvkBody": "Farm science centres give advice and training in most districts. Their official website lists the centres.",
+    "kvkOpen": "Open the KVK website",
+    "prepareTitle": "Before you call or visit",
+    "prepare": {
+      "photos": "Keep photos of the affected and the healthy parts ready.",
+      "crop": "Note the crop, the variety and the planting date.",
+      "spread": "Note when it started and how far it has spread.",
+      "done": "List what you have already applied, including fertiliser."
+    },
+    "note": "AgriVision AI is not connected to these services. Numbers and hours can change."
+  },
+  "weather": {
+    "intro": "Choose a town near your field to see the forecast and what may be worth checking on your plants.",
+    "privacy": "Your phone’s location is not used. The name you search for is sent to the weather service Open-Meteo.",
+    "placeLabel": "Town or city",
+    "placePlaceholder": "For example: Guntur",
+    "search": "Search",
+    "noPlaces": "No town was found. Try the English spelling or a larger town nearby.",
+    "change": "Change town",
+    "remove": "Remove my town",
+    "outdated": "The saved forecast is too old. Connect to the internet and open this screen again.",
+    "tipsTitle": "What to check",
+    "noTips": "Nothing special stands out in this forecast. Keep up your usual checks.",
+    "tipsNote": "These are general rules of thumb based on the forecast. They do not predict disease on your plants.",
+    "tips": {
+      "humid": {
+        "title": "Humid and mild around {{date}}",
+        "body": "These conditions can favour fungal diseases. Look at both sides of the leaves and avoid wetting them."
+      },
+      "heavyRain": {
+        "title": "Heavy rain expected on {{date}}",
+        "body": "Clear drains now so that water does not stand around the roots, and check the plants afterwards."
+      },
+      "rain": {
+        "title": "Rain expected on {{date}}",
+        "body": "Check the soil before you water; you may not need to."
+      },
+      "heat": {
+        "title": "Very hot on {{date}}",
+        "body": "Heat can cause wilting and flower drop. Water early in the morning and shade young plants if you can."
+      },
+      "dry": {
+        "title": "Hot and dry from {{date}}",
+        "body": "Check soil moisture more often. Look under young leaves for small insects and mites, which often increase in dry weather."
+      },
+      "cold": {
+        "title": "Cold night around {{date}}",
+        "body": "Frost is possible in open places. Cover tender plants in the evening."
+      }
+    },
+    "forecastTitle": "Forecast",
+    "temperature": "Temperature: {{min}} to {{max}}",
+    "rain": "Rain: {{rain}} mm",
+    "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)"
+  },
+  "calendar": {
+    "title": "Crop calendar",
+    "countedFrom": {
+      "sowing": "Days are counted from sowing. If you entered a transplanting date, the stages come earlier.",
+      "transplanting": "Days are counted from transplanting. If you entered a sowing date, the stages come later."
+    },
+    "noDate": "Add the planting date to see the likely stage of this plant.",
+    "notPlanted": "The planting date is in the future.",
+    "finished": "The typical season for this crop is over. Update the planting date if you planted again.",
+    "day": "Day {{day}}",
+    "now": "Likely stage now",
+    "range": "About day {{from}} to {{to}}",
+    "note": "Typical figures only. Varieties, seasons and regions differ by weeks, so go by what you see on the plant and by local advice.",
+    "stages": {
+      "establishment": {
+        "name": "Establishment",
+        "check": "Look for gaps, wilting and cut stems. Keep the soil moist but not waterlogged."
+      },
+      "vegetative": {
+        "name": "Leaf growth",
+        "check": "Look at both sides of young leaves for insects, holes and spots. Remove weeds early."
+      },
+      "tillering": {
+        "name": "Tillering",
+        "check": "Look for dried central shoots, insects at the base and spots on the lower leaves."
+      },
+      "stemExtension": {
+        "name": "Stem growth",
+        "check": "Look for coloured powder or stripes on the leaves and for plants that lean over."
+      },
+      "grandGrowth": {
+        "name": "Main growth",
+        "check": "Look for dried shoots, holes in the canes and canes that wither from the top."
+      },
+      "panicle": {
+        "name": "Panicle forming",
+        "check": "The crop is sensitive to dry soil now. Look for leaf spots and insects at the base."
+      },
+      "flowering": {
+        "name": "Flowering",
+        "check": "Look inside flowers and buds for insects. Uneven watering and heat can make flowers drop."
+      },
+      "fruiting": {
+        "name": "Fruit growth and picking",
+        "check": "Look for holes, sunken spots and soft patches on the fruit. Pick ripe fruit on time."
+      },
+      "podding": {
+        "name": "Pod filling",
+        "check": "Look for spots and coloured powder on the leaves. Avoid standing water."
+      },
+      "grainFilling": {
+        "name": "Grain filling and ripening",
+        "check": "Look for empty or discoloured grain, holes in cobs and plants that fall over."
+      },
+      "bolls": {
+        "name": "Bolls opening",
+        "check": "Look for holes in bolls and stained cotton. Pick open bolls in dry weather."
+      },
+      "ripening": {
+        "name": "Ripening",
+        "check": "Look for canes that dry up or smell sour. Ask locally when to harvest."
+      }
+    }
   }
 }
