@@ -3,12 +3,13 @@ import { describeError } from "../_shared/errors.ts";
 import type { ScanRecord, ScanStore, StoredResult } from "./handler.ts";
 
 const BUCKET = "plant-images";
-const SCAN_COLUMNS = "id, user_id, storage_path, status, updated_at";
+const SCAN_COLUMNS = "id, user_id, storage_path, extra_paths, status, updated_at";
 
 type ScanRow = {
   id: string;
   user_id: string;
   storage_path: string;
+  extra_paths: string[] | null;
   status: ScanRecord["status"];
   updated_at: string;
 };
@@ -18,6 +19,7 @@ function toRecord(row: ScanRow): ScanRecord {
     id: row.id,
     userId: row.user_id,
     storagePath: row.storage_path,
+    extraPaths: row.extra_paths ?? [],
     status: row.status,
     updatedAt: row.updated_at,
   };
@@ -95,6 +97,7 @@ export function createSupabaseScanStore(getAdmin: () => SupabaseClient): ScanSto
           user_id: input.userId,
           plant_id: input.plantId,
           storage_path: input.storagePath,
+          extra_paths: input.extraPaths,
           mime_type: input.mimeType,
           crop_type: input.cropType ?? null,
           user_notes: input.userNotes ?? null,
