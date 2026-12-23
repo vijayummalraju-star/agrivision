@@ -1,6 +1,6 @@
 # Development progress
 
-Last verification: 18 Nov 2026 on Windows (PowerShell). Every result in the "Checks" table
+Last verification: 23 Dec 2026 on Linux (cloud container). Every result in the "Checks" table
 comes from a command that was actually run on that date.
 
 Status legend
@@ -23,17 +23,17 @@ letter were repaired.
 
 ## Checks
 
-| Command | What it covers | Result (18 Nov 2026) |
+| Command | What it covers | Result (23 Dec 2026) |
 |---------|----------------|----------------------|
 | `npm run typecheck` | TypeScript strict, app + tests | passed, 0 errors |
 | `npm run lint` | ESLint (expo config, React hooks/compiler rules) | passed, 0 errors, 0 warnings |
-| `npm test -- --ci` | App unit and component tests (Jest + RNTL) | 18 suites / 167 tests passed |
-| `npm run test:db` | Real migrations + seed on PGlite: RLS, grants, RPCs, column drift | 2 suites / 111 tests passed |
+| `npm test -- --ci` | App unit and component tests (Jest + RNTL) | 54 suites / 360 tests passed |
+| `npm run test:db` | Real migrations + seed on PGlite: RLS, grants, RPCs, column drift | 2 suites / 131 tests passed |
 | `npm run typecheck:edge` | `deno check` of all Edge Functions + their tests | passed |
-| `npm run test:edge` | Deno: analyze-plant handler, AI provider, error logging (mocked, no keys) | 70 passed, 0 failed |
-| `npx expo-doctor` | Expo project health | 20/20 checks passed |
-| `npx expo export -p android --output-dir <temp>` | Whole app bundles for Android (Hermes) | passed, one 6.4 MB bundle; temp folder deleted |
-| `npm run test:integration` | Live local Supabase (two real users, real functions) | **not run — Docker is not installed** |
+| `npm run test:edge` | Deno: analyze-plant handler, AI provider, error logging (mocked, no keys) | 94 passed, 0 failed |
+| `npx expo-doctor` | Expo project health | 18/20 passed; the 2 failures could not reach Expo online services |
+| `npx expo export -p android --output-dir <temp>` | Whole app bundles for Android (Hermes) | passed, one 6.7 MB bundle; temp folder deleted |
+| `npm run test:integration` | Live local Supabase (two real users, real functions) | **not run — Docker is not running** |
 
 ## Done (covered by the checks above)
 
@@ -93,7 +93,7 @@ or emulator against the live Supabase project.
 - **History**: search, filter, paging, delete, drafts section.
 - **My Plants**: list, add, edit, delete, detail with scans and "add reminder".
 - **Disease library**: list with search, crop and category filters, detail, offline copy.
-  Library *content* is English only (the screen says so).
+  Telugu and Hindi library text is a draft that no native speaker has reviewed.
 - **Assistant**: conversation list, new conversation, open, delete one / all, send in the
   chosen language, loading and error states, disclaimer.
 - **Reminders**: list, create (inspect / water / rescan / care; once / daily / weekly;
@@ -112,17 +112,14 @@ Specifically **not verified**:
 - Email confirmation and password-reset links opening the app (needs the redirect URLs in
   the Supabase dashboard, see `docs/deployment-checklist.md` part 4).
 - Local notifications actually firing.
+- Google sign-in and profile photo upload on a device.
 - `npm run test:integration` (Docker not installed).
 - Telugu and Hindi wording has not been reviewed by a native speaker.
 
 ## Not done
 
-- Profile photo upload (`profiles.avatar_url` is unused; the avatar shows initials).
 - A separate image for a plant (plants have no photo of their own).
-- Google sign-in or any other social login.
 - EAS builds and store submission.
-- CI (no pipeline runs the checks automatically).
-- Disease library content in Telugu and Hindi.
 - `supabase gen types` (needs Docker); `src/types/database.ts` is hand-written and guarded by
   the column drift test.
 
