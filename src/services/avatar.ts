@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { APP_CONFIG } from '@/src/constants/config';
 import { readImageBytes, validateAndCompressImage, type PreparedImage } from '@/src/services/image';
+import { toUploadError } from '@/src/services/storage';
 import { supabase } from '@/src/services/supabase';
 import { buildAvatarStoragePath, isOwnedAvatarPath } from '@/src/utils/avatarPath';
 
@@ -47,7 +48,7 @@ export async function uploadAvatar(userId: string, image: PreparedImage): Promis
     contentType: image.mimeType,
     upsert: false,
   });
-  if (error) throw error;
+  if (error) throw toUploadError(error);
   return storagePath;
 }
 

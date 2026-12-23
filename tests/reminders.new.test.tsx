@@ -4,6 +4,8 @@ import en from '@/src/i18n/locales/en.json';
 import NewReminderScreen from '@/app/reminders/new';
 import { useCreateReminder } from '@/src/hooks/useReminders';
 
+let mockParams: Record<string, string> = {};
+
 jest.mock('@/src/components/ui/Screen', () => {
   const React = require('react');
   const { ScrollView } = require('react-native');
@@ -15,7 +17,7 @@ jest.mock('@/src/components/ui/Screen', () => {
 
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
 }));
 
 jest.mock('expo-network', () => ({
@@ -31,6 +33,8 @@ jest.mock('@/src/hooks/useReminders', () => {
 
 describe('new reminder screen', () => {
   beforeEach(async () => {
+    mockParams = {};
+    jest.mocked(useCreateReminder().mutate).mockClear();
     jest.useFakeTimers({ now: new Date(2026, 5, 15, 10, 30, 0) }); // Monday 10:30
     await i18n.changeLanguage('en');
   });
@@ -52,5 +56,17 @@ describe('new reminder screen', () => {
     const input = jest.mocked(useCreateReminder().mutate).mock.calls[0][0];
     expect(input.recurrence).toBe('daily');
     expect(input.when).toEqual(new Date(2026, 5, 15, 18, 0, 0));
+  });
+
+  it('starts from the choices passed by a scan result', async () => {
+    mockParams = { kind: 'rescan', days: '5', plantId: 'p1' };
+    await render(<NewReminderScreen />);
+    await fireEvent.press(screen.getByText(en.reminders.save));
+    expect(jest.mocked(useCreateReminder().mutate).mock.calls[0][0]).toMatchObject({
+      title: en.reminders.kinds.rescan.title,
+      when: new Date(2026, 5, 20, 7, 0, 0),
+      recurrence: 'none',
+      plantId: 'p1',
+    });
   });
 });
