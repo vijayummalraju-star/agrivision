@@ -128,14 +128,10 @@ Specifically **not verified**:
 
 ## Owner actions before the app works against the live project
 
-1. Apply the pending migrations (`20260101000005_app_fields.sql` and
-   `20261118174606_security_hardening_2.sql`) with `npx supabase db push`. Until then the
-   live database lacks columns the app now reads and writes (for example `plants.crop_type`,
-   `scans.summary`, `profiles.ai_consent_at`), so plants, history and consent will fail.
-   Check what is applied with `npx supabase migration list`.
-2. Redeploy the four Edge Functions (they changed).
-3. Add the redirect URLs in Supabase → Authentication → URL Configuration.
-4. Have the privacy policy and terms (`legal.*` in `src/i18n/locales/*.json`) reviewed. They
+1. Done (checked 23 Dec 2026): all migrations are applied and all five Edge Functions deployed.
+   Merges to `master` now deploy both automatically.
+2. Add the redirect URLs in Supabase → Authentication → URL Configuration.
+3. Have the privacy policy and terms (`legal.*` in `src/i18n/locales/*.json`) reviewed. They
    are drafts written for this app, not legal advice.
 
 Details for each step are in `docs/deployment-checklist.md`.
