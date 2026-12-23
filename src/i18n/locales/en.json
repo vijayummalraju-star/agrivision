@@ -127,6 +127,7 @@
     "rateLimited": "Too many requests. Please wait a while and try again.",
     "invalidRequest": "The request was not accepted. Please try again.",
     "promptRejected": "That text could not be used. Please describe the plant problem in simple words.",
+    "photoStorageFull": "The photo could not be uploaded. Your photo storage may be full. Delete some old scans and try again.",
     "imageMissing": "The photo could not be found on the server. Please take it again.",
     "imageType": "This file is not a supported photo. Use a JPEG, PNG or WebP image.",
     "imageTooLarge": "This photo is too large. Choose a smaller photo.",

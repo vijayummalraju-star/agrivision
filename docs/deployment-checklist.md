@@ -154,7 +154,7 @@ agent; run it yourself when you are ready.
 ## 5. Mobile / Expo
 
 1. Copy `.env.example` → `.env` and fill values (or keep `EXPO_PUBLIC_DEMO_MODE=true`).
-2. Install Expo Go on Android **or** create a development build (camera plugins may need a dev build depending on SDK/Go support). `app.json` sets Android `allowBackup: false`, blocks `android.permission.RECORD_AUDIO` (`blockedPermissions` + `expo-camera` `recordAudioAndroid: false`), and uses the Android system photo picker without `READ_MEDIA_IMAGES`.
+2. Install Expo Go on Android **or** create a development build (camera plugins may need a dev build depending on SDK/Go support). `app.json` sets Android `allowBackup: false`, blocks `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` and `READ_EXTERNAL_STORAGE` (`blockedPermissions`; `expo-camera` also has `recordAudioAndroid: false`), and uses the Android system photo picker without `READ_MEDIA_IMAGES`. Do not block `WRITE_EXTERNAL_STORAGE`: `expo-image-picker` refuses to open the camera without it on Android 9 and older.
 3. `npm start`, then press `a` for the Android emulator or scan the QR code.
 
 ## 6. EAS Build (optional — needs Expo account)

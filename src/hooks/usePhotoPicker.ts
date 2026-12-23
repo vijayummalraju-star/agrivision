@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
 import { getCurrentScanOwner, isCurrentScanOwner, useScanSessionStore } from '@/src/store/scanSessionStore';
@@ -92,9 +93,11 @@ export function usePhotoPicker(target: PickerTarget = {}): PhotoPickerState {
           const permission =
             source === 'camera'
               ? await ImagePicker.requestCameraPermissionsAsync()
-              : await ImagePicker.requestMediaLibraryPermissionsAsync();
+              : Platform.OS === 'ios'
+                ? await ImagePicker.requestMediaLibraryPermissionsAsync()
+                : null; // The Android photo picker needs no storage permission.
           if (!isCurrentScanOwner(owner)) return;
-          if (!permission.granted) {
+          if (permission && !permission.granted) {
             setDenied({ source, canAskAgain: permission.canAskAgain });
             return;
           }
