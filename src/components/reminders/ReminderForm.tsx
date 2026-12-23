@@ -22,7 +22,7 @@ import { formatDateTime } from '@/src/utils/format';
 
 const KINDS: ReminderKind[] = ['inspect', 'water', 'rescan', 'care'];
 const RECURRENCES: ReminderRecurrence[] = ['none', 'daily', 'weekly'];
-const START_DAYS = ['1', '3', '7'] as const;
+const START_DAYS = ['1', '3', '5', '7'] as const;
 const HOURS = ['7', '12', '18'] as const;
 
 type SubmitCallbacks = {
@@ -35,6 +35,9 @@ type Props = {
   /** Set when a saved reminder is being changed. */
   reminder?: Reminder;
   initialPlantId?: string;
+  /** Prefilled choices from a link; unknown values are ignored. */
+  initialKind?: string;
+  initialDays?: string;
   saving: boolean;
   onSubmit: (input: ReminderInput, callbacks: SubmitCallbacks) => void;
 };
@@ -54,15 +57,19 @@ function savedHour(reminder: Reminder): (typeof HOURS)[number] {
   return HOURS.find((value) => value === hour) ?? '7';
 }
 
-export function ReminderForm({ reminder, initialPlantId, saving, onSubmit }: Props) {
+export function ReminderForm({ reminder, initialPlantId, initialKind, initialDays, saving, onSubmit }: Props) {
   const { t } = useTranslation();
   const locale = useLocale();
   const plants = usePlants();
   const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
 
-  const [kind, setKind] = useState<ReminderKind>(() => (reminder ? savedKind(reminder) : 'inspect'));
+  const [kind, setKind] = useState<ReminderKind>(() =>
+    reminder ? savedKind(reminder) : (KINDS.find((value) => value === initialKind) ?? 'inspect'),
+  );
   const [recurrence, setRecurrence] = useState<ReminderRecurrence>(reminder?.recurrence ?? 'none');
-  const [startDays, setStartDays] = useState<(typeof START_DAYS)[number]>('1');
+  const [startDays, setStartDays] = useState<(typeof START_DAYS)[number]>(
+    () => START_DAYS.find((value) => value === initialDays) ?? '1',
+  );
   const [hour, setHour] = useState<(typeof HOURS)[number]>(() => (reminder ? savedHour(reminder) : '7'));
   const [plantId, setPlantId] = useState<string | null>(reminder?.plant_id ?? (initialPlantId || null));
   const [errorKey, setErrorKey] = useState<string | null>(null);

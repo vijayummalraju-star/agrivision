@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
     const admin = getServiceClient();
     const { data: scan, error: findErr } = await admin
       .from("scans")
-      .select("id, user_id, storage_path")
+      .select("id, user_id, storage_path, extra_paths")
       .eq("id", scanId)
       .maybeSingle();
     if (findErr) throw findErr;
@@ -45,12 +45,18 @@ Deno.serve(async (req) => {
       return errorResponse("SCAN_NOT_FOUND", 404, "Scan not found or not owned by user");
     }
 
-    const image = scanImageDeletion(scan.storage_path, user.id);
-    if (image.action === "refuse") {
-      console.error("delete-scan refused an image path outside the caller's folder");
-    } else if (image.action === "delete") {
+    const paths: string[] = [];
+    for (const path of [scan.storage_path, ...(scan.extra_paths ?? [])]) {
+      const image = scanImageDeletion(path, user.id);
+      if (image.action === "refuse") {
+        console.error("delete-scan refused an image path outside the caller's folder");
+      } else if (image.action === "delete") {
+        paths.push(image.path);
+      }
+    }
+    if (paths.length > 0) {
       try {
-        await removeObjects(admin, [image.path]);
+        await removeObjects(admin, paths);
       } catch (err) {
         console.error("delete-scan storage", describeError(err));
         return errorResponse("STORAGE_DELETE_FAILED", 500, "Could not delete the scan image");

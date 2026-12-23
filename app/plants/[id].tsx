@@ -3,6 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
+import { CropCalendar } from '@/src/components/plants/CropCalendar';
+import { CareHistory } from '@/src/components/reminders/CareHistory';
 import { ScanCard } from '@/src/components/scan/ScanCard';
 import { Button } from '@/src/components/ui/Button';
 import { Card } from '@/src/components/ui/Card';
@@ -120,7 +122,14 @@ export default function PlantDetailScreen() {
         />
       </View>
 
-      <SectionHeader title={t('plants.scansTitle')} />
+      <CropCalendar cropType={row.crop_type} plantingDate={row.planting_date} />
+      <CareHistory plantId={row.id} limit={5} />
+
+      <SectionHeader
+        title={t('plants.scansTitle')}
+        actionLabel={linkedScans.length > 0 ? t('timeline.open') : undefined}
+        onAction={() => pushOnce(`/plants/timeline/${row.id}`)}
+      />
       {scans.isLoading ? (
         <SkeletonList count={2} />
       ) : scans.isError ? (

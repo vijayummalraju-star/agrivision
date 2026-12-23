@@ -69,13 +69,14 @@ export async function readImageBytes(uri: string): Promise<ArrayBuffer> {
 
 /**
  * Copies a picked photo into app storage so an offline draft survives the
- * system clearing its temporary files. Returns the new location.
+ * system clearing its temporary files. Returns the new location. `index` keeps
+ * the photos of one draft apart when they are copied in the same millisecond.
  */
-export async function persistDraftImage(uri: string): Promise<string> {
+export async function persistDraftImage(uri: string, index = 0): Promise<string> {
   const source = new File(uri);
   if (!source.exists) throw new ImageValidationError('errors.imageMissing');
   const extension = source.extension || '.jpg';
-  const destination = new File(Paths.document, `draft_${Date.now()}${extension}`);
+  const destination = new File(Paths.document, `draft_${Date.now()}${index ? `_${index}` : ''}${extension}`);
   await source.copy(destination);
   return destination.uri;
 }
@@ -89,7 +90,7 @@ export function clearOrphanDraftPhotos(retained: ReadonlySet<string>, now = Date
   try {
     for (const file of Paths.document.list()) {
       if (!(file instanceof File) || retained.has(file.uri)) continue;
-      const match = /^draft_(\d{13})\.[A-Za-z0-9]{1,10}$/.exec(file.name);
+      const match = /^draft_(\d{13})(?:_\d)?\.[A-Za-z0-9]{1,10}$/.exec(file.name);
       if (match && Number(match[1]) < cutoff) deleteLocalImage(file.uri);
     }
   } catch {

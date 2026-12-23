@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
+import { ExtraPhotos } from '@/src/components/scan/ExtraPhotos';
 import { ImagePreview } from '@/src/components/scan/ImagePreview';
 import { openScanTab } from '@/src/components/scan/openScanTab';
 import { Button } from '@/src/components/ui/Button';
@@ -23,6 +24,7 @@ import { usePlants } from '@/src/hooks/usePlants';
 import { MAX_SCAN_NOTES } from '@/src/schemas/scan';
 import { deleteLocalImage, persistDraftImage } from '@/src/services/image';
 import { enqueueOfflineScan } from '@/src/services/offline';
+import type { LocalPhoto } from '@/src/services/scans';
 import { useOfflineStore } from '@/src/store/offlineStore';
 import { isCurrentScanPhoto, type ScanOwner, useScanSessionStore } from '@/src/store/scanSessionStore';
 import { spacing } from '@/src/theme';
@@ -126,13 +128,24 @@ export default function PreviewScreen() {
       mounted.current && actionGeneration.current === generation && isCurrentScanPhoto(owner);
     setPendingAction('draft');
     setErrorKey(null);
-    let unsavedPhoto: string | null = null;
+    let unsavedPhotos: string[] = [];
     try {
       const agreedToSend = await confirmConsent();
       if (!agreedToSend || !canContinue()) return;
       // Copy the photo into app storage so the draft survives until it is sent.
       const localUri = await persistDraftImage(uri);
-      unsavedPhoto = localUri;
+      unsavedPhotos.push(localUri);
+      const extraPhotos: LocalPhoto[] = [];
+      for (const [index, photo] of session.extraPhotos.entries()) {
+        const copy = await persistDraftImage(photo.uri, index + 1);
+        unsavedPhotos.push(copy);
+        extraPhotos.push({
+          uri: copy,
+          mimeType: photo.mimeType ?? undefined,
+          width: photo.width ?? undefined,
+          height: photo.height ?? undefined,
+        });
+      }
       if (!canContinue()) return;
       await enqueueOfflineScan({
         userId: owner.userId,
@@ -140,11 +153,12 @@ export default function PreviewScreen() {
         mimeType: session.mimeType ?? undefined,
         width: session.width ?? undefined,
         height: session.height ?? undefined,
+        extraPhotos: extraPhotos.length > 0 ? extraPhotos : undefined,
         plantId: session.plantId ?? undefined,
         userNotes: session.userNotes.trim() || undefined,
         cropType: session.cropType ?? undefined,
       }, canContinue);
-      unsavedPhoto = null;
+      unsavedPhotos = [];
       await useOfflineStore.getState().refreshQueue(owner.userId);
       if (!canContinue()) return;
       session.finishAndLeave();
@@ -154,7 +168,7 @@ export default function PreviewScreen() {
     } catch (error) {
       if (canContinue()) setErrorKey(errorMessageKey(error, 'errors.draftFailed'));
     } finally {
-      if (unsavedPhoto) deleteLocalImage(unsavedPhoto);
+      unsavedPhotos.forEach((uri) => deleteLocalImage(uri));
       if (actionGeneration.current === generation) releaseAction();
     }
   };
@@ -197,6 +211,7 @@ export default function PreviewScreen() {
       {APP_CONFIG.demoMode ? <DemoBanner /> : null}
       <OfflineBanner />
       <ImagePreview uri={uri} imageWidth={session.width} imageHeight={session.height} />
+      <ExtraPhotos disabled={pendingAction !== null} />
 
       <ChipGroup
         label={t('scan.cropLabel')}

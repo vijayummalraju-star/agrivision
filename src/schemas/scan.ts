@@ -2,8 +2,12 @@ import { z } from 'zod';
 
 export const MAX_SCAN_NOTES = 500;
 
+/** Photos of the same plant sent with the main one. Same limit as the server. */
+export const MAX_EXTRA_PHOTOS = 2;
+
 export const analyzeRequestSchema = z.object({
   storagePath: z.string().min(3).max(512),
+  additionalPaths: z.array(z.string().min(3).max(512)).max(MAX_EXTRA_PHOTOS).optional(),
   scanId: z.string().uuid().optional(),
   plantId: z.string().uuid().optional(),
   userNotes: z.string().max(MAX_SCAN_NOTES).optional(),

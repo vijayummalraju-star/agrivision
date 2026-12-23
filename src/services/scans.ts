@@ -6,7 +6,7 @@ import { analyzePlantResponseSchema } from '@/src/schemas/aiResult';
 import type { AnalyzeRequestInput } from '@/src/schemas/scan';
 import type { AnalyzePlantInvokeResult, AnalyzePlantResponse, AssessmentStatus } from '@/src/types/ai';
 import type { Scan, ScanResultRow, ScanSummary } from '@/src/types/database';
-import { validateAndCompressImage } from '@/src/services/image';
+import { validateAndCompressImage, type PreparedImage } from '@/src/services/image';
 import { removePlantImage, uploadPlantImage } from '@/src/services/storage';
 import { EdgeFunctionError, toEdgeFunctionError } from '@/src/services/functionErrors';
 import { ScanCancelledError } from '@/src/utils/errors';
@@ -193,6 +193,8 @@ async function invokeAnalyze(
   return { scanId: payload.scanId, analysis: parsed.data, model: payload.model, isDemo: false };
 }
 
+export type LocalPhoto = { uri: string; mimeType?: string; width?: number; height?: number };
+
 export async function analyzePlantFromImage(
   params: {
     userId: string;
@@ -201,17 +203,21 @@ export async function analyzePlantFromImage(
     width?: number;
     height?: number;
     plantId?: string;
+    /** More photos of the same plant. */
+    extraPhotos?: LocalPhoto[];
     userNotes?: string;
     cropType?: string;
     locale?: LocaleCode;
     /** Path of an earlier upload of this photo; the server reuses its scan. */
     storagePath?: string;
+    /** Paths of the extra photos from that same earlier upload. */
+    extraPaths?: string[];
   },
   options: {
     onStage?: (stage: ScanStage) => void;
     signal?: AbortSignal;
     /** Gets the new upload's path to pass back on retry, and null once it is removed. */
-    onUploaded?: (storagePath: string | null) => void | Promise<void>;
+    onUploaded?: (storagePath: string | null, extraPaths?: string[]) => void | Promise<void>;
     /** Prevent an operation from crossing a UI or auth session change. */
     isCurrent?: () => boolean;
   } = {},
@@ -232,17 +238,30 @@ export async function analyzePlantFromImage(
   checkCancelled();
   const reused = Boolean(params.storagePath);
   let storagePath = params.storagePath;
+  let extraPaths = storagePath ? (params.extraPaths ?? []) : [];
   if (!storagePath) {
-    const prepared = await validateAndCompressImage({
-      uri: params.localUri,
-      mimeType: params.mimeType,
-      width: params.width,
-      height: params.height,
-    });
-    checkCancelled();
+    const photos: LocalPhoto[] = [
+      { uri: params.localUri, mimeType: params.mimeType, width: params.width, height: params.height },
+      ...(params.extraPhotos ?? []),
+    ];
+    // Every photo is checked before the first one is sent.
+    const prepared: PreparedImage[] = [];
+    for (const photo of photos) {
+      prepared.push(await validateAndCompressImage(photo));
+      checkCancelled();
+    }
 
     onStage?.('uploading');
-    storagePath = await uploadPlantImage(params.userId, prepared, checkCancelled);
+    const uploaded: string[] = [];
+    try {
+      for (const image of prepared) {
+        uploaded.push(await uploadPlantImage(params.userId, image, checkCancelled));
+      }
+    } catch (error) {
+      for (const path of uploaded) await removePlantImage(path);
+      throw error;
+    }
+    [storagePath, ...extraPaths] = uploaded;
   }
 
   // Once the request is sent the server may have created the scan, even if the
@@ -250,13 +269,17 @@ export async function analyzePlantFromImage(
   let requestSent = false;
   try {
     checkCancelled();
-    if (!reused) await onUploaded?.(storagePath);
+    if (!reused) {
+      if (extraPaths.length > 0) await onUploaded?.(storagePath, extraPaths);
+      else await onUploaded?.(storagePath);
+    }
     checkCancelled();
     onStage?.('analyzing');
     requestSent = true;
     return await invokeAnalyze(
       {
         storagePath,
+        additionalPaths: extraPaths.length > 0 ? extraPaths : undefined,
         plantId: params.plantId,
         userNotes: params.userNotes?.trim() || undefined,
         cropType: params.cropType || undefined,
@@ -274,7 +297,7 @@ export async function analyzePlantFromImage(
           (error instanceof ScanCancelledError ||
             (error instanceof EdgeFunctionError && error.code === 'CONSENT_REQUIRED'))));
     if (noScan) {
-      await removePlantImage(storagePath);
+      for (const path of [storagePath, ...extraPaths]) await removePlantImage(path);
       await onUploaded?.(null);
     }
     throw error;

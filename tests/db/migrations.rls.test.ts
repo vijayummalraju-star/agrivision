@@ -46,7 +46,8 @@ const TYPED_COLUMNS: Record<string, string[]> = {
     notes: true, created_at: true, updated_at: true,
   }),
   scans: keys<Scan>()({
-    id: true, user_id: true, plant_id: true, storage_path: true, mime_type: true, status: true,
+    id: true, user_id: true, plant_id: true, storage_path: true,
+    extra_paths: true, mime_type: true, status: true,
     error_message: true, crop_type: true, user_notes: true, plant_name: true,
     assessment_status: true, summary: true, created_at: true, updated_at: true,
   }),
@@ -58,6 +59,7 @@ const TYPED_COLUMNS: Record<string, string[]> = {
     id: true, common_name: true, scientific_name: true, category: true, crops_affected: true,
     symptoms: true,
     management_cultural: true, management_chemical: true, prevention: true, sources: true,
+    translations: true,
     verified: true, created_at: true, updated_at: true,
   }),
   conversations: keys<Conversation>()({
@@ -548,6 +550,56 @@ describe('Supabase migrations + seed (PGlite)', () => {
     });
   });
 
+  describe('per-user photo storage limit', () => {
+    const LIMIT = 200 * 1024 * 1024;
+    const upload = (bucket: string, file: string) =>
+      as(db, asA, 'INSERT INTO storage.objects (bucket_id, name, owner) VALUES ($1, $2, $3)', [
+        bucket, `${USER_A}/${file}`, USER_A,
+      ]);
+    const store = (userId: string, file: string, size: number) =>
+      as(
+        db, asService,
+        `INSERT INTO storage.objects (bucket_id, name, owner, metadata)
+         VALUES ('plant-images', $1, $2, jsonb_build_object('size', $3::bigint))`,
+        [`${userId}/${file}`, userId, size],
+      );
+
+    beforeEach(async () => {
+      await db.query('UPDATE public.profiles SET ai_consent_at = now() WHERE id = $1', [USER_A]);
+    });
+
+    // The database is shared by the whole suite, so leave no files behind.
+    afterEach(async () => {
+      await db.query(
+        `DELETE FROM storage.objects WHERE name LIKE '%/huge.jpg' OR name LIKE $1`,
+        [`${USER_A}/%`],
+      );
+    });
+
+    it('allows uploads below the limit, whatever other users store', async () => {
+      await store(USER_B, 'huge.jpg', LIMIT * 2);
+      await store(USER_A, 'most.jpg', LIMIT - 1);
+      await upload('plant-images', 'last.jpg');
+    });
+
+    it('refuses uploads and overwrites at the limit, in both buckets', async () => {
+      await store(USER_A, 'full.jpg', LIMIT);
+      await expect(upload('plant-images', 'more.jpg')).rejects.toThrow(DENIED);
+      await expect(upload('avatars', 'more.jpg')).rejects.toThrow(DENIED);
+      await expect(
+        as(db, asA, `UPDATE storage.objects SET metadata = '{"size": 1}' WHERE name = $1`, [
+          `${USER_A}/full.jpg`,
+        ]),
+      ).rejects.toThrow(DENIED);
+    });
+
+    it('allows uploads again after photos are deleted', async () => {
+      await store(USER_A, 'full.jpg', LIMIT);
+      await as(db, asA, 'DELETE FROM storage.objects WHERE name = $1', [`${USER_A}/full.jpg`]);
+      await upload('plant-images', 'next.jpg');
+    });
+  });
+
   describe('private avatars storage', () => {
     it('creates the avatars bucket as private', async () => {
       const { rows } = await db.query<{ public: boolean; allowed_mime_types: string[] }>(
@@ -693,6 +745,7 @@ describe('Supabase migrations + seed (PGlite)', () => {
     });
 
     it('delete_scan_cascade soft-deletes the owner scan and removes its result', async () => {
+      await db.query('UPDATE public.scans SET extra_paths = $2 WHERE id = $1', [fx.scanA, [`${USER_A}/2.jpg`]]);
       const { rows } = await as<{ delete_scan_cascade: boolean }>(
         db,
         asService,
@@ -700,11 +753,15 @@ describe('Supabase migrations + seed (PGlite)', () => {
         [fx.scanA, USER_A],
       );
       expect(rows[0].delete_scan_cascade).toBe(true);
-      const scan = await db.query<{ status: string; storage_path: string }>(
-        'SELECT status, storage_path FROM public.scans WHERE id = $1',
+      const scan = await db.query<{ status: string; storage_path: string; extra_paths: string[] }>(
+        'SELECT status, storage_path, extra_paths FROM public.scans WHERE id = $1',
         [fx.scanA],
       );
-      expect(scan.rows[0]).toEqual({ status: 'deleted', storage_path: `redacted/${fx.scanA}` });
+      expect(scan.rows[0]).toEqual({
+        status: 'deleted',
+        storage_path: `redacted/${fx.scanA}`,
+        extra_paths: [],
+      });
       expect(await count(db, 'SELECT 1 FROM public.scan_results WHERE scan_id = $1', [fx.scanA])).toBe(0);
     });
 

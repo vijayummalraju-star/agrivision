@@ -33,16 +33,18 @@ Take a photo of a plant to explore visible signs of common diseases and get educ
 
 | Feature | How it helps |
 | --- | --- |
-| 📷 **Scan a plant** | Photograph visible symptoms and see possible issues and care suggestions. |
-| 🌿 **Track your plants** | Keep a plant collection and find earlier results in your searchable scan history. |
+| 📷 **Scan a plant** | Photograph visible symptoms (up to three photos of the same plant) and see possible issues, care suggestions, related reading and next steps. |
+| 🌿 **Track your plants** | Keep a plant collection, compare two scans of a plant side by side, and see a crop calendar for eight crops. |
 | 📚 **Learn about diseases** | Browse the disease library or ask the plant assistant a question. |
-| 🔔 **Set reminders** | Schedule plant care reminders on your phone. |
+| 🔔 **Set reminders** | Schedule plant care reminders on your phone and mark them as done to build a care history. |
+| 🌦️ **Weather tips** | Choose a town to see its forecast and what is worth checking. Phone location is not used. |
+| ☎️ **Find expert help** | Call the Kisan Call Centre or open the Krishi Vigyan Kendra portal. |
 | 📶 **Keep working offline** | Read saved information and queue photos for upload when you reconnect. |
-| 🌐 **Choose your language** | Use the app, the disease library and saved scan results in English, Telugu, or Hindi. |
+| 🌐 **Choose your language** | Use the app, the disease library and saved scan results in English, Telugu, or Hindi. Telugu and Hindi library entries are drafts awaiting expert review; chemical guidance stays in English. |
 
 ## Listen to scan results
 
-On a completed scan, tap **Listen to scan result**. The app reads the assessment, visible symptoms, possible issues, educational notes, and care suggestions in the result’s language. The built-in demo result is in English. If a voice is missing, install one in your device’s text-to-speech settings. Android users who prefer an open-source engine can install [eSpeak NG](https://f-droid.org/packages/com.reecedunn.espeak/) and select it as their preferred text-to-speech engine.
+On a completed scan, tap **Listen to scan result**. The app reads the assessment, visible symptoms, possible issues, educational notes, and care suggestions in the result’s language. The built-in demo result is in English. If a voice is missing, install one in your device’s text-to-speech settings. Android users who prefer an open-source engine can install [eSpeak NG](https://f-droid.org/packages/com.reecedunn.espeak/) and select it as their preferred text-to-speech engine. Assistant replies have a **Listen** link that works the same way.
 
 ## Android download
 

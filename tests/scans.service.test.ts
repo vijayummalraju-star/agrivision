@@ -89,4 +89,30 @@ describe('analyzePlantFromImage upload cleanup', () => {
     // A reused path may already belong to a scan, so a 429 keeps the photo.
     expect(removePlantImage).not.toHaveBeenCalled();
   });
+
+  describe('with extra photos', () => {
+    const EXTRA = 'user-1/1700000001_abc123_scan.jpg';
+    const scanTwo = (onUploaded?: jest.Mock) =>
+      analyzePlantFromImage(
+        { userId: 'user-1', localUri: 'file:///leaf.jpg', extraPhotos: [{ uri: 'file:///under.jpg' }] },
+        { onUploaded },
+      );
+
+    it('uploads every photo, sends the extra paths and removes all of them when no scan was made', async () => {
+      jest.mocked(uploadPlantImage).mockResolvedValueOnce(PATH).mockResolvedValueOnce(EXTRA);
+      invoke.mockResolvedValue(httpError(429, { code: 'RATE_LIMITED' }) as never);
+      const onUploaded = jest.fn();
+      await expect(scanTwo(onUploaded)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+      expect(invoke.mock.calls[0][1]?.body).toMatchObject({ storagePath: PATH, additionalPaths: [EXTRA] });
+      expect(onUploaded.mock.calls).toEqual([[PATH, [EXTRA]], [null]]);
+      expect(jest.mocked(removePlantImage).mock.calls).toEqual([[PATH], [EXTRA]]);
+    });
+
+    it('removes the photos already uploaded when a later upload fails', async () => {
+      jest.mocked(uploadPlantImage).mockResolvedValueOnce(PATH).mockRejectedValueOnce(new Error('network'));
+      await expect(scanTwo()).rejects.toThrow('network');
+      expect(jest.mocked(removePlantImage).mock.calls).toEqual([[PATH]]);
+      expect(invoke).not.toHaveBeenCalled();
+    });
+  });
 });

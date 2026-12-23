@@ -145,6 +145,18 @@ agent; run it yourself when you are ready.
       log via `describeError`, and `supabase/config.toml` sets `verify_jwt = false` — see
       `docs/edge-functions.md`):
       `npx supabase functions deploy analyze-plant agricultural-assistant delete-scan delete-account`
+- [x] **Extra photos and library translations** (done 23 Dec 2026 on the live project): migration
+      `20261223064221_scan_photos_and_library_translations.sql`, the 13 new library entries, the Telugu
+      and Hindi text, then `delete-scan` and `analyze-plant`. The app build with the new screens is
+      not released yet.
+- [ ] **Content review before public release:** the Telugu and Hindi library text, the 13 newer
+      library entries, `src/constants/cropCalendar.ts` and the limits in `weatherTips()` were
+      checked against published sources or are general rules of thumb. No native speaker or
+      agronomist has reviewed them.
+- [ ] **Weather service (owner decision):** forecasts come from Open-Meteo's free service, which is
+      for non-commercial use (https://open-meteo.com/en/terms). A commercial release may need their paid
+      plan; do not buy it without the owner's approval.
+- [ ] Check the helpline number and hours in `src/constants/expertHelp.ts` and the `experts.*` texts.
 - [ ] **Redirect URLs** from step 5 above.
 - [ ] After deploying, check once that a call without a token is refused: each function must
       answer `401` with `"code":"UNAUTHORIZED"`.
@@ -154,7 +166,7 @@ agent; run it yourself when you are ready.
 ## 5. Mobile / Expo
 
 1. Copy `.env.example` → `.env` and fill values (or keep `EXPO_PUBLIC_DEMO_MODE=true`).
-2. Install Expo Go on Android **or** create a development build (camera plugins may need a dev build depending on SDK/Go support). `app.json` sets Android `allowBackup: false`, blocks `android.permission.RECORD_AUDIO` (`blockedPermissions` + `expo-camera` `recordAudioAndroid: false`), and uses the Android system photo picker without `READ_MEDIA_IMAGES`.
+2. Install Expo Go on Android **or** create a development build (camera plugins may need a dev build depending on SDK/Go support). `app.json` sets Android `allowBackup: false`, blocks `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` and `READ_EXTERNAL_STORAGE` (`blockedPermissions`; `expo-camera` also has `recordAudioAndroid: false`), and uses the Android system photo picker without `READ_MEDIA_IMAGES`. Do not block `WRITE_EXTERNAL_STORAGE`: `expo-image-picker` refuses to open the camera without it on Android 9 and older.
 3. `npm start`, then press `a` for the Android emulator or scan the QR code.
 
 ## 6. EAS Build (optional — needs Expo account)

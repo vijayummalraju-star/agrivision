@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { FlatList, Keyboard, StyleSheet, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { DiseaseCard } from '@/src/components/diseases/DiseaseCard';
 import { ChipGroup } from '@/src/components/ui/ChipGroup';
@@ -12,7 +13,7 @@ import { SkeletonList } from '@/src/components/ui/Skeleton';
 import { Text } from '@/src/components/ui/Text';
 import { TextInput } from '@/src/components/ui/TextInput';
 import { pushOnce } from '@/src/components/navigation/pushOnce';
-import { CROPS, DISEASE_CATEGORIES } from '@/src/constants/crops';
+import { CROPS, DISEASE_CATEGORIES, isCropKey } from '@/src/constants/crops';
 import { useDiseases } from '@/src/hooks/useDiseases';
 import { useListContentStyle } from '@/src/hooks/useListContentStyle';
 import { useResponsiveWidth } from '@/src/hooks/useResponsiveWidth';
@@ -27,8 +28,9 @@ export default function DiseasesScreen() {
   const { columns } = useResponsiveWidth();
   const listContent = useListContentStyle();
   const locale = useLocale();
+  const params = useLocalSearchParams<{ crop?: string }>();
   const [search, setSearch] = useState('');
-  const [crop, setCrop] = useState<string | null>(null);
+  const [crop, setCrop] = useState<string | null>(isCropKey(params.crop) ? params.crop : null);
   const [category, setCategory] = useState<string | null>(null);
   const library = useDiseases({ search, crop, category });
   const listRef = useRef<FlatList<Disease>>(null);
@@ -55,7 +57,7 @@ export default function DiseasesScreen() {
       ) : null}
       {locale !== 'en' ? (
         <Text secondary variant="caption">
-          {t('diseases.translationNote')}
+          {t('diseases.translationDraft')}
         </Text>
       ) : null}
       <ChipGroup

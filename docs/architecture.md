@@ -47,7 +47,7 @@ Demo mode (`EXPO_PUBLIC_DEMO_MODE=true`) returns labeled sample data and never c
 - Row Level Security on all user-owned tables; diseases readable to authenticated users.
 - `scans`, `scan_results`, `usage_limits`, `diseases` are read-only for users; only Edge Functions (service role) write them.
 - SECURITY DEFINER SQL helpers are executable only by `service_role` (Supabase grants EXECUTE to `anon`/`authenticated` by default, so each helper revokes it explicitly).
-- Private storage; clients use signed URLs / authenticated download.
+- Private storage; clients use signed URLs / authenticated download. Each user can store about 200 MB of photos (restrictive policy on `storage.objects`).
 - Edge Functions verify JWT, check storage path ownership (no traversal), enforce rate limits via `usage_limits`.
 - Prompt-injection heuristics + fixed system instructions on Edge; user notes are passed to the model as labeled untrusted input.
 - AI failures return coded errors (`docs/edge-functions.md`) and never produce a placeholder result.
