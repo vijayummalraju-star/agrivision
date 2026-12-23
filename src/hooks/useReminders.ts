@@ -6,6 +6,7 @@ import {
   deleteReminder,
   listCompletedReminders,
   listReminders,
+  updateReminder,
   type ReminderInput,
 } from '@/src/services/reminders';
 import { useAuthStore } from '@/src/store/authStore';
@@ -65,6 +66,18 @@ export function useCreateReminder() {
     mutationFn: (input: ReminderInput) => {
       if (!userId) throw new Error('errors.sessionExpired');
       return createReminder(userId, input);
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: reminderKeys.all }),
+  });
+}
+
+export function useUpdateReminder(reminder: Reminder) {
+  const userId = useAuthStore((s) => s.user?.id);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ReminderInput) => {
+      if (!userId) throw new Error('errors.sessionExpired');
+      return updateReminder(userId, reminder, input);
     },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: reminderKeys.all }),
   });

@@ -68,6 +68,11 @@ export const agriculturalAssistantRequestSchema = z.object({
     .optional(),
 });
 
+export const translateScanRequestSchema = z.object({
+  scanId: z.string().uuid(),
+  locale: localeSchema,
+});
+
 export const deleteScanRequestSchema = z.object({
   scanId: z.string().uuid(),
 });

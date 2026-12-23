@@ -1,5 +1,7 @@
 # AgriVision AI — bug-fix report
 
+> **Historical report from November 2026.** Parts are out of date (for example, Google sign-in, profile photos and CI now exist). See the README and `docs/` for the current state.
+
 Date: 19 Nov 2026. Machine: Windows, PowerShell, repo `C:\Users\yashwitha\agri`.
 
 This pass inspected the app, Edge Functions, and tests, then changed source where a bug could be reproduced from the code and covered by an automated test. It did not commit, push, deploy, reset a database, or call a live AI provider. No phone or emulator was available (`adb` is not installed). Docker is not installed, so `npm run test:integration` was not run.

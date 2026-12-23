@@ -80,6 +80,14 @@ describe('translations', () => {
     expect(notTranslated).toEqual([]);
   });
 
+  it('hi has no words cut off before a full stop', () => {
+    // Every "है।" once lost its last sign and became "ह।". These endings are never real words.
+    const cut = /(^|\s)(ह|सक|गय|ग|करे|लिखे|चुने|खोले|देखे|रखे|जाएग|जाएँग|होग|हु|नही|थ|मिल|रह)।/;
+    const HI = LOCALES[1][1];
+    expect(Object.keys(HI).filter((key) => cut.test(HI[key]))).toEqual([]);
+    expect(Object.keys(HI).filter((key) => /[\u0C00-\u0C7F]/.test(HI[key]))).toEqual([]);
+  });
+
   it('has no empty text in any language', () => {
     for (const locale of [EN, ...LOCALES.map(([, values]) => values)]) {
       expect(Object.keys(locale).filter((key) => !locale[key].trim())).toEqual([]);

@@ -73,3 +73,13 @@ describe('isDoneToday', () => {
     expect(isDoneToday(reminder(), [done(now)], now)).toBe(false);
   });
 });
+
+describe('completing a reminder that was restored or edited on this phone', () => {
+  it('also cancels the notification id it has here', async () => {
+    const eq = jest.fn().mockResolvedValue({ error: null });
+    jest.mocked(supabase.from).mockReturnValue({ update: () => ({ eq }) } as never);
+    jest.mocked(cancelReminder).mockClear();
+    await completeReminder(reminder({ notification_id: 'other-phone' }));
+    expect(jest.mocked(cancelReminder).mock.calls).toEqual([['other-phone'], ['reminder-r1']]);
+  });
+});

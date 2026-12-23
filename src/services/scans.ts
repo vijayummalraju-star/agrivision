@@ -4,7 +4,7 @@ import { APP_CONFIG } from '@/src/constants/config';
 import { EDUCATIONAL_DISCLAIMER } from '@/src/constants/disclaimer';
 import { analyzePlantResponseSchema } from '@/src/schemas/aiResult';
 import type { AnalyzeRequestInput } from '@/src/schemas/scan';
-import type { AnalyzePlantInvokeResult, AssessmentStatus } from '@/src/types/ai';
+import type { AnalyzePlantInvokeResult, AnalyzePlantResponse, AssessmentStatus } from '@/src/types/ai';
 import type { Scan, ScanResultRow, ScanSummary } from '@/src/types/database';
 import { validateAndCompressImage, type PreparedImage } from '@/src/services/image';
 import { removePlantImage, uploadPlantImage } from '@/src/services/storage';
@@ -25,6 +25,7 @@ export type ScanFilter = 'all' | AssessmentStatus | 'failed';
  */
 const NO_SCAN_CREATED = new Set([
   'RATE_LIMITED',
+  'DAILY_LIMIT_REACHED',
   'PROMPT_REJECTED',
   'INVALID_REQUEST',
   'INVALID_IMAGE',
@@ -313,6 +314,23 @@ export async function retryScan(scan: Scan, locale?: LocaleCode): Promise<Analyz
     cropType: scan.crop_type ?? undefined,
     locale,
   });
+}
+
+/** Translates a saved result. The server keeps the translation for next time. */
+export async function translateScanResult(
+  scanId: string,
+  locale: LocaleCode,
+): Promise<AnalyzePlantResponse> {
+  const { data, error } = await supabase.functions.invoke('translate-scan', {
+    body: { scanId, locale },
+    timeout: APP_CONFIG.scanTimeoutMs,
+  });
+  if (error) throw await toEdgeFunctionError(error);
+  const parsed = analyzePlantResponseSchema.safeParse((data as { analysis?: unknown } | null)?.analysis);
+  if (!parsed.success) {
+    throw new EdgeFunctionError('Unexpected translation format', null, 502);
+  }
+  return parsed.data;
 }
 
 /** Deletes the scan, its result, its feedback and its stored image. */

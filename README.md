@@ -40,7 +40,7 @@ Take a photo of a plant to explore visible signs of common diseases and get educ
 | 🌦️ **Weather tips** | Choose a town to see its forecast and what is worth checking. Phone location is not used. |
 | ☎️ **Find expert help** | Call the Kisan Call Centre or open the Krishi Vigyan Kendra portal. |
 | 📶 **Keep working offline** | Read saved information and queue photos for upload when you reconnect. |
-| 🌐 **Choose your language** | Use the app in English, Telugu, or Hindi. Telugu and Hindi library entries are drafts awaiting expert review; chemical guidance stays in English. |
+| 🌐 **Choose your language** | Use the app, the disease library and saved scan results in English, Telugu, or Hindi. Telugu and Hindi library entries are drafts awaiting expert review; chemical guidance stays in English. |
 
 ## Listen to scan results
 
@@ -130,7 +130,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon key from `npx supabase status`>
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push --include-seed
-npx supabase functions deploy analyze-plant agricultural-assistant delete-scan delete-account
+npx supabase functions deploy analyze-plant translate-scan agricultural-assistant delete-scan delete-account
 npx supabase secrets set AI_PROVIDER=gemini GEMINI_API_KEY=your-key
 ```
 
@@ -208,7 +208,10 @@ To run them locally, install the scanners, then `npm run security` (or one of `s
 - No confidence percentages are invented for diagnoses
 - Account deletion removes/anonymizes user data (Edge Function)
 - Before the first scan the app asks for consent to send the photo to the server and an AI service
-- Signing out removes unsent photos, cached summaries and scheduled reminders from the phone
+- Consent to AI photo analysis can be withdrawn in Settings
+- Signing out removes unsent photos, cached summaries and scheduled reminders from the phone; reminders come back at the next sign-in
+- AI use is limited per user and for the whole project, each hour or day (`docs/edge-functions.md`)
+- App errors are saved to `app_errors` without links, emails, ids or tokens
 - Reminders are local notifications on one phone; they do not monitor the plant
 
 ## Where things are in the app code

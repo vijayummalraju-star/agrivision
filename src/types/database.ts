@@ -53,6 +53,8 @@ export type ScanResultRow = {
   scan_id: string;
   schema_version: string;
   payload: Record<string, unknown>;
+  /** Saved translations by language code, written by the translate-scan function. */
+  translations: Record<string, unknown>;
   model_provider: string | null;
   model_name: string | null;
   created_at: string;

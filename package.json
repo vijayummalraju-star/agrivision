@@ -1,6 +1,6 @@
 {
   "name": "agrivision-ai",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "main": "expo-router/entry",
   "private": true,
   "scripts": {
@@ -15,7 +15,7 @@
     "test:watch": "jest --watchAll",
     "test:db": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.db.config.js",
     "test:edge": "npx --yes deno@2 test --no-prompt --allow-env --allow-read --config supabase/functions/tests/deno.json supabase/functions/tests",
-    "typecheck:edge": "npx --yes deno@2 check --config supabase/functions/tests/deno.json supabase/functions/analyze-plant/index.ts supabase/functions/agricultural-assistant/index.ts supabase/functions/delete-scan/index.ts supabase/functions/delete-account/index.ts supabase/functions/tests",
+    "typecheck:edge": "npx --yes deno@2 check --config supabase/functions/tests/deno.json supabase/functions/analyze-plant/index.ts supabase/functions/agricultural-assistant/index.ts supabase/functions/delete-scan/index.ts supabase/functions/delete-account/index.ts supabase/functions/translate-scan/index.ts supabase/functions/eval/evaluate-scans.ts supabase/functions/tests",
     "test:integration": "node scripts/run-integration-tests.mjs",
     "security": "npm run security:semgrep && npm run security:opengrep && npm run security:trivy && npm audit --audit-level=high",
     "security:semgrep": "semgrep scan --config p/default --config p/typescript --config p/react --config p/secrets --metrics=off --error .",

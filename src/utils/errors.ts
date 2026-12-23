@@ -16,6 +16,7 @@ const CODE_KEYS: Record<string, string> = {
   CONSENT_REQUIRED: 'errors.aiConsentRequired',
   FORBIDDEN_PATH: 'errors.notAllowed',
   RATE_LIMITED: 'errors.rateLimited',
+  DAILY_LIMIT_REACHED: 'errors.dailyLimit',
   INVALID_REQUEST: 'errors.invalidRequest',
   INVALID_JSON: 'errors.invalidRequest',
   PROMPT_REJECTED: 'errors.promptRejected',
