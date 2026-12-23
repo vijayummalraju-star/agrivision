@@ -127,24 +127,16 @@ To return to demo mode, delete or rename `.env.local`.
 
 Do **not** run `npm run test:integration` against the cloud project (it creates and deletes users; the runner refuses non-local URLs).
 
-### 4a. Pending for the existing live project (owner action)
+### 4a. Existing live project: status and open items
 
-The app in this repository is ahead of the live project. Nothing below was run by the coding
-agent; run it yourself when you are ready.
+**Merging to `master` deploys the backend.** The live project is connected to this repository
+through Supabase's GitHub integration: each merge applies new migrations and deploys the Edge
+Functions. Review `supabase/` changes as production changes, and do not also run `db push` by hand.
+The integration does not build or release the mobile app.
 
-- [ ] **Migrations pending:** `20260101000005_app_fields.sql` ("migration 0005": new columns
-      such as `plants.crop_type`, `plants.planting_date`, `scans.summary`,
-      `profiles.ai_consent_at`, `diseases.category`, server-only chat messages, feedback
-      ownership) and `20261118174606_security_hardening_2.sql` (`anon` zero grants, `profiles`
-      column-level `UPDATE`, `SECURITY DEFINER` + `search_path` hardening, deleted-scan summary
-      redaction, and `diseases.category` backfill). See what the live project
-      has with `npx supabase migration list`, then apply with `npx supabase db push`
-      (optional `--include-seed` safely upserts the disease library). Until this is done, My Plants,
-      History, AI consent and the disease category filter fail against the live database.
-- [ ] **Functions need a redeploy** (all four changed, pin `npm:@supabase/supabase-js@2.119.0`,
-      log via `describeError`, and `supabase/config.toml` sets `verify_jwt = false` — see
-      `docs/edge-functions.md`):
-      `npx supabase functions deploy analyze-plant agricultural-assistant delete-scan delete-account`
+- [x] **Migrations** (checked 23 Dec 2026): everything up to
+      `20261223080000_limit_user_photo_storage.sql` is applied.
+- [x] **Functions** (checked 23 Dec 2026): all five are deployed, including `translate-scan`.
 - [x] **Extra photos and library translations** (done 23 Dec 2026 on the live project): migration
       `20261223064221_scan_photos_and_library_translations.sql`, the 13 new library entries, the Telugu
       and Hindi text, then `delete-scan` and `analyze-plant`. The app build with the new screens is
@@ -158,7 +150,7 @@ agent; run it yourself when you are ready.
       plan; do not buy it without the owner's approval.
 - [ ] Check the helpline number and hours in `src/constants/expertHelp.ts` and the `experts.*` texts.
 - [ ] **Redirect URLs** from step 5 above.
-- [ ] After deploying, check once that a call without a token is refused: each function must
+- [x] (23 Dec 2026, all five passed; repeat after function changes) Check that a call without a token is refused: each function must
       answer `401` with `"code":"UNAUTHORIZED"`.
 - [ ] Try on a phone: register → confirm email → scan → history → delete scan → delete account.
       None of this has been verified on a device yet (`docs/development-progress.md`).
