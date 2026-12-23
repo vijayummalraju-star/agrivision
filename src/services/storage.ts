@@ -2,6 +2,15 @@ import { APP_CONFIG } from '@/src/constants/config';
 import { supabase } from '@/src/services/supabase';
 import { readImageBytes, type PreparedImage } from '@/src/services/image';
 
+/**
+ * Storage answers 403 when a policy refuses an upload. The app checks consent
+ * and uses the owner's folder, so the likely cause is the per-user storage limit.
+ */
+export function toUploadError(error: unknown): unknown {
+  const { status, statusCode } = (error ?? {}) as { status?: unknown; statusCode?: unknown };
+  return status === 403 || statusCode === '403' ? new Error('errors.photoStorageFull') : error;
+}
+
 /** Images live in a private bucket under a folder named after the owner's id. */
 export function buildStoragePath(userId: string, fileName: string): string {
   const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -21,7 +30,7 @@ export async function uploadPlantImage(
   const { error } = await supabase.storage
     .from(APP_CONFIG.storageBucket)
     .upload(storagePath, bytes, { contentType: image.mimeType, upsert: false });
-  if (error) throw error;
+  if (error) throw toUploadError(error);
 
   return storagePath;
 }

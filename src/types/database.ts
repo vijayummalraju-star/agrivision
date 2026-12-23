@@ -29,6 +29,8 @@ export type Scan = {
   user_id: string;
   plant_id: string | null;
   storage_path: string;
+  /** Other photos of the same plant. */
+  extra_paths: string[];
   mime_type: string | null;
   status: ScanStatus;
   error_message: string | null;
@@ -80,6 +82,8 @@ export type Disease = {
   management_chemical: string | null;
   prevention: string | null;
   sources: unknown;
+  /** Telugu and Hindi text, read through localizeDisease(). */
+  translations: unknown;
   verified: boolean;
   created_at: string;
   updated_at: string;
