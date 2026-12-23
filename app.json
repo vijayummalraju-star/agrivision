@@ -18,7 +18,8 @@
       }
     },
     "android": {
-      "package": "com.agrivision.ai",
+      "package": "com.agrivision.ai.next",
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#E8F5E9",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
