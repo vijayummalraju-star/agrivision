@@ -139,8 +139,8 @@ The integration does not build or release the mobile app.
 - [x] **Functions** (checked 23 Dec 2026): all five are deployed, including `translate-scan`.
 - [x] **Extra photos and library translations** (done 23 Dec 2026 on the live project): migration
       `20261223064221_scan_photos_and_library_translations.sql`, the 13 new library entries, the Telugu
-      and Hindi text, then `delete-scan` and `analyze-plant`. The app build with the new screens is
-      not released yet.
+      and Hindi text, then `delete-scan` and `analyze-plant`. The new screens are in app
+      release v1.2.0 (23 Dec 2026).
 - [ ] **Content review before public release:** the Telugu and Hindi library text, the 13 newer
       library entries, `src/constants/cropCalendar.ts` and the limits in `weatherTips()` were
       checked against published sources or are general rules of thumb. No native speaker or
