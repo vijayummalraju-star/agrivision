@@ -1,6 +1,6 @@
 {
   "name": "agrivision-ai",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "main": "expo-router/entry",
   "private": true,
   "scripts": {
@@ -25,9 +25,18 @@
   },
   "jest": {
     "preset": "jest-expo",
-    "setupFiles": ["<rootDir>/tests/setup.ts"],
-    "testMatch": ["**/tests/**/*.test.ts", "**/tests/**/*.test.tsx"],
-    "testPathIgnorePatterns": ["/node_modules/", "<rootDir>/tests/db/", "<rootDir>/tests/integration/"],
+    "setupFiles": [
+      "<rootDir>/tests/setup.ts"
+    ],
+    "testMatch": [
+      "**/tests/**/*.test.ts",
+      "**/tests/**/*.test.tsx"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/tests/db/",
+      "<rootDir>/tests/integration/"
+    ],
     "moduleNameMapper": {
       "^@/src/(.*)$": "<rootDir>/frontend/$1",
       "^@/(.*)$": "<rootDir>/$1"
