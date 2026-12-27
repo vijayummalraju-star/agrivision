@@ -6,7 +6,8 @@ module.exports = defineConfig([
   {
     ignores: [
       'dist/*',
-      'supabase/functions/**',
+      'backend/functions/**',
+      'database/**',
       'node_modules/**',
       '.expo/**',
       'components/**',
