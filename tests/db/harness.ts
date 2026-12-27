@@ -1,7 +1,7 @@
 /// <reference types="node" />
 /**
  * Shared setup for the PGlite database tests: the real
- * `database/migrations/*.sql` + `supabase/seed.sql` applied on top of
+ * `database/migrations/*.sql` + `database/seed.sql` applied on top of
  * `supabase-shim.sql`, and helpers to run SQL as one of Supabase's API roles.
  */
 import fs from 'node:fs';
