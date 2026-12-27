@@ -62,7 +62,7 @@ The app uses Expo, React Native, and TypeScript. Supabase provides authenticatio
 
 ### 1. Install tools
 
-1. **Node.js LTS** — https://nodejs.org (you already need this for Cursor/Expo)
+1. **Node.js LTS** — https://nodejs.org
 2. **Git** — https://git-scm.com
 3. **Android Studio** (for emulator) *or* a physical Android phone with **Expo Go**
 4. Optional: [Supabase CLI](https://supabase.com/docs/guides/cli) when you are ready for a real backend
@@ -179,14 +179,6 @@ To run them locally, install the scanners, then `npm run security` (or one of `s
 - Semgrep: `pipx install semgrep`
 - Opengrep: `curl -fsSL https://raw.githubusercontent.com/opengrep/opengrep/main/install.sh | bash`
 - Trivy: see [trivy.dev](https://trivy.dev/latest/getting-started/installation/)
-
-## AI code review with Ponytail
-
-[Ponytail](https://github.com/DietrichGebert/ponytail) (MIT, `.cursor/PONYTAIL-LICENSE`) is installed for Cursor agents:
-
-- `.cursor/rules/ponytail.mdc` is always on: agents write the smallest complete change and never cut validation, error handling, security or accessibility.
-- `/ponytail-review` reviews the current diff, a branch or a PR: bugs, security, load, missing tests, speed, and code to cut.
-- `/ponytail-audit` runs the same checks on the whole repo, ranked.
 
 ## Project folders
 
