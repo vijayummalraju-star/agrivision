@@ -27,7 +27,7 @@ function readStatusEnv() {
     });
   } catch {
     console.error(
-      'Could not read `npx supabase status`. Is Docker running and did you run `npx supabase start`?',
+      'Could not read `npx supabase status --workdir database`. Is Docker running and did you run `npx supabase start`?',
     );
     process.exit(1);
   }
