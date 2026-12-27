@@ -552,10 +552,14 @@ describe('Supabase migrations + seed (PGlite)', () => {
 
   describe('per-user photo storage limit', () => {
     const LIMIT = 200 * 1024 * 1024;
-    const upload = (bucket: string, file: string) =>
-      as(db, asA, 'INSERT INTO storage.objects (bucket_id, name, owner) VALUES ($1, $2, $3)', [
-        bucket, `${USER_A}/${file}`, USER_A,
-      ]);
+    const upload = (bucket: string, file: string, size = 1) =>
+      as(
+        db,
+        asA,
+        `INSERT INTO storage.objects (bucket_id, name, owner, metadata)
+         VALUES ($1, $2, $3, jsonb_build_object('size', $4::bigint))`,
+        [bucket, `${USER_A}/${file}`, USER_A, size],
+      );
     const store = (userId: string, file: string, size: number) =>
       as(
         db, asService,
@@ -576,20 +580,43 @@ describe('Supabase migrations + seed (PGlite)', () => {
       );
     });
 
-    it('allows uploads below the limit, whatever other users store', async () => {
+    it('allows an upload that lands exactly on the limit, whatever other users store', async () => {
       await store(USER_B, 'huge.jpg', LIMIT * 2);
       await store(USER_A, 'most.jpg', LIMIT - 1);
-      await upload('plant-images', 'last.jpg');
+      await upload('plant-images', 'last.jpg', 1);
     });
 
-    it('refuses uploads and overwrites at the limit, in both buckets', async () => {
-      await store(USER_A, 'full.jpg', LIMIT);
-      await expect(upload('plant-images', 'more.jpg')).rejects.toThrow(DENIED);
-      await expect(upload('avatars', 'more.jpg')).rejects.toThrow(DENIED);
+    it('rejects an incoming file that would exceed the limit in either bucket', async () => {
+      await store(USER_A, 'almost-full.jpg', LIMIT - 1);
+      await expect(upload('plant-images', 'too-large.jpg', 2)).rejects.toThrow(DENIED);
+      await expect(upload('avatars', 'also-too-large.jpg', 2)).rejects.toThrow(DENIED);
+    });
+
+    it('counts an overwrite once and allows a smaller replacement', async () => {
+      await store(USER_A, 'replace.jpg', 10);
+      await as(
+        db,
+        asA,
+        `UPDATE storage.objects SET metadata = '{"size": 20}' WHERE name = $1`,
+        [`${USER_A}/replace.jpg`],
+      );
+      await as(
+        db,
+        asA,
+        `UPDATE storage.objects SET metadata = '{"size": 1}' WHERE name = $1`,
+        [`${USER_A}/replace.jpg`],
+      );
+    });
+
+    it('rejects an overwrite whose replacement size would exceed the limit', async () => {
+      await store(USER_A, 'replace.jpg', 10);
       await expect(
-        as(db, asA, `UPDATE storage.objects SET metadata = '{"size": 1}' WHERE name = $1`, [
-          `${USER_A}/full.jpg`,
-        ]),
+        as(
+          db,
+          asA,
+          `UPDATE storage.objects SET metadata = jsonb_build_object('size', $2::bigint) WHERE name = $1`,
+          [`${USER_A}/replace.jpg`, LIMIT + 1],
+        ),
       ).rejects.toThrow(DENIED);
     });
 
