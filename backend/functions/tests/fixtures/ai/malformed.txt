@@ -1,0 +1,1 @@
+Sure! Here is the analysis of your plant: {plantName: "Tomato", assessmentStatus: possible_issue, issues: [

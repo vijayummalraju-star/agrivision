@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0",
+  "plantName": "Tomato",
+  "assessmentStatus": "possible_issue",
+  "issues": [
+    {
+      "name": "Early blight pattern",
+      "description": "Brown spots with concentric rings on older, lower leaves.",
+      "severityHint": "medium",
+      "possibleCauses": ["Alternaria fungus", "Wet foliage", "Poor airflow"]
+    }
+  ],
+  "educationalNotes": "The ring-shaped spots resemble early blight, but similar symptoms can have other causes. Compare with extension photos before treating.",
+  "careSuggestions": [
+    "Remove heavily affected lower leaves",
+    "Avoid overhead watering in the evening",
+    "Rotate tomato and potato crops"
+  ],
+  "disclaimer": "Educational information only — not a laboratory diagnosis. Consult local experts before treatment.",
+  "sourcesSuggested": ["USDA NIFA Extension", "CABI Plantwise"]
+}
