@@ -5,10 +5,10 @@
     "types": ["jest"],
     "paths": {
       "@/*": ["./*"],
-      "@/src/*": ["./src/*"]
+      "@/src/*": ["./frontend/*"]
     }
   },
-  "exclude": ["node_modules", "supabase/functions", "components", "constants"],
+  "exclude": ["node_modules", "backend/functions", "components", "constants"],
   "include": [
     "**/*.ts",
     "**/*.tsx",
