@@ -29,8 +29,8 @@
     "testMatch": ["**/tests/**/*.test.ts", "**/tests/**/*.test.tsx"],
     "testPathIgnorePatterns": ["/node_modules/", "<rootDir>/tests/db/", "<rootDir>/tests/integration/"],
     "moduleNameMapper": {
-      "^@/(.*)$": "<rootDir>/$1",
-      "^@/src/(.*)$": "<rootDir>/frontend/$1"
+      "^@/src/(.*)$": "<rootDir>/frontend/$1",
+      "^@/(.*)$": "<rootDir>/$1"
     },
     "transformIgnorePatterns": [
       "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|@supabase/.*)"
