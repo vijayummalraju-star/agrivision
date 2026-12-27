@@ -7,14 +7,8 @@ module.exports = {
   },
   transformIgnorePatterns: ['/node_modules/(?!(@supabase)/)'],
   moduleNameMapper: {
-    '^@/src/(.*)
-  },
-  testTimeout: 60000,
-};: '<rootDir>/frontend/$1',
-    '^@/(.*)
-  },
-  testTimeout: 60000,
-};: '<rootDir>/$1',
+    '^@/src/(.*)$': '<rootDir>/frontend/$1',
+    '^@/(.*)$': '<rootDir>/$1',
   },
   testTimeout: 60000,
 };
