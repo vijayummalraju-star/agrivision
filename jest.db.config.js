@@ -6,7 +6,14 @@ module.exports = {
     '^.+\\.[jt]sx?$': ['babel-jest', { presets: ['babel-preset-expo'] }],
   },
   moduleNameMapper: {
-    '^@/(.*)$': '<rootDir>/$1',
+    '^@/src/(.*)
+  },
+  testTimeout: 30000,
+};: '<rootDir>/frontend/$1',
+    '^@/(.*)
+  },
+  testTimeout: 30000,
+};: '<rootDir>/$1',
   },
   testTimeout: 30000,
 };
