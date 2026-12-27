@@ -10,7 +10,7 @@ import { PGlite, type Transaction } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const ROOT = path.resolve(__dirname, '../..');
-const MIGRATIONS_DIR = path.join(ROOT, 'supabase/migrations');
+const MIGRATIONS_DIR = path.join(ROOT, 'database/migrations');
 
 export const USER_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const USER_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -43,7 +43,7 @@ export async function createDatabase(): Promise<PGlite> {
       throw new Error(`Migration ${file} failed: ${(err as Error).message}`);
     }
   }
-  await db.exec(readSql(path.join(ROOT, 'supabase/seed.sql')));
+  await db.exec(readSql(path.join(ROOT, 'database/seed.sql')));
   return db;
 }
 
