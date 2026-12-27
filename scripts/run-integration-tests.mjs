@@ -20,7 +20,7 @@ const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 function readStatusEnv() {
   let out;
   try {
-    out = execFileSync(npx, ['supabase', 'status', '-o', 'env'], {
+    out = execFileSync(npx, ['supabase', 'status', '--workdir', 'database', '-o', 'env'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: process.platform === 'win32',
